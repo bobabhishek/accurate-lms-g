@@ -1,0 +1,22 @@
+# Accurate Academy LMS — Implementation ToDo
+
+- [x] Build a fully working, interactive, and high-performance landing page web application for Accurate Academy LMS (learn.accurateacademy.org) using Next.js App Router, Tailwind CSS, Framer Motion, and Lucide React Icons.
+- [x] Implement the strict light-mode industrial engineering design system: #F8F8FA canvas, #FFFFFF cards with #E2E4E9 borders, #1C1D22 primary text, #525866 muted text, #22242A pill CTAs with white text, #C81E2B brand accent, #B3A9E8 hover border, #EEECFA hover/active fill, and #16A34A calibrated-green status badges.
+- [x] Implement the hero staggered load animation: headline, subtitle, and Learner Login CTA reveal with a smooth 400ms upward fade-in and 0.15s stagger.
+- [x] Implement an interactive CAD blueprint card whose animated dimension crosshairs, callout lines, and tolerance values track pointer movement smoothly and remain touch-friendly on mobile.
+- [x] Render All Tracks, GD&T & Tolerancing, Dimensional Metrology, and Gauges & Fixtures course filters with a Framer Motion layoutId active pill using spring physics stiffness 400 and damping 30.
+- [x] Implement the course-card grid with scroll-triggered fade/lift entrances, hover elevation to y: -4px, smooth border transition from #E2E4E9 to #B3A9E8, and subtle CAD thumbnail expansion.
+- [x] Implement a spring-animated learner login modal or slide-over containing Email/Phone, Password, OTP option, dismissal controls, and a Razorpay quick-enrollment redirect link.
+- [x] Implement animated count-up metrics for 60+ Years Manufacturing Heritage, 8 Modular GD&T Topics, and 100% Industry Verified.
+- [x] Ensure semantic controls, keyboard/focus handling, reduced-motion support, responsive rendering at 1440px desktop and 390px mobile, and non-blocking smooth interactions.
+- [x] Provide a valid GET /manus-routes.json manifest for the complete page route set.
+- [x] Build an interactive prototype-first LMS flow with no real account or payment processing yet: login page, course overview, paid-course enrollment gate, lesson viewer, and quiz interaction.
+- [x] Implement the learner login prototype with Email/Phone input, password mode, OTP mode, password visibility toggle, remember-me state, prototype submit feedback, and links into enrollment.
+- [x] Implement the GD&T Fundamentals course page with course metadata, zero-progress state, preview lesson, locked lessons, enrollment benefits, and a clear one-time prototype price of ₹4,999.
+- [x] Implement the course enrollment prototype with single-course and starter-bundle plan selection, learner details form, terms checkbox, Razorpay handoff copy, and no-payment prototype confirmation.
+- [x] Implement Lesson 01 with video placeholder, lesson notes toggle, course navigation, locked next lesson, and an interactive datum knowledge-check quiz with answer feedback.
+- [x] Extend the route manifest with `/login`, `/courses/gdt-fundamentals`, `/courses/gdt-fundamentals/checkout`, and `/courses/gdt-fundamentals/lesson/01`.
+- [x] Add homepage and public-page navigation options in order: Learning tracks, Our method, About Accurate, News, Blog, Testimonials, Contact us.
+- [x] Build the News & Events page with a red hero banner and six event cards for training batches, workshops, seminars, and certification programs.
+- [x] Build Blog, Testimonials, and Contact Us pages with consistent Accurate Academy styling and working prototype interactions.
+- [x] Extend the route manifest and verify all new public content routes in Preview.
