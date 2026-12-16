@@ -5,3 +5,4 @@ tsconfig.tsbuildinfo
 .env*
 !.env.example
 apple-design-skill/
+.community-data/

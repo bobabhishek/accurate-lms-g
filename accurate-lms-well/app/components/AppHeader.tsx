@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -105,6 +106,12 @@ export default function AppHeader({
       icon: <Compass className="h-4 w-4" strokeWidth={1.5} />,
     },
     {
+      id: 'community',
+      label: 'Community',
+      href: '/community',
+      icon: <MessageCircle className="h-4 w-4" strokeWidth={1.5} />,
+    },
+    {
       id: 'help',
       label: 'Help',
       href: '/help',
@@ -120,6 +127,8 @@ export default function AppHeader({
         return normPath === '/manager' || normPath.startsWith('/manager/');
       case 'catalog':
         return normPath === '/courses' || normPath.startsWith('/courses/');
+      case 'community':
+        return normPath === '/community' || normPath.startsWith('/community/');
       case 'help':
         return normPath === '/help';
       default:

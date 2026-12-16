@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { students } from './data';
 
 export type Role = 'learner' | 'manager' | null;
+export type CommunityAccessRole = 'learner' | 'manager' | 'admin';
 
 export type AuthUser = {
   id: string;
@@ -12,6 +13,7 @@ export type AuthUser = {
   email: string;
   username: string;
   role: NonNullable<Role>;
+  communityRole: CommunityAccessRole;
   title: string;
   avatar: string;
   studentId?: string;
@@ -43,16 +45,27 @@ type AuthState = {
 const STORAGE_KEY = 'acqe_auth_session';
 const REGISTERED_USERS_KEY = 'acqe_registered_users_v1';
 const SESSION_COOKIE_NAME = 'acqe_session';
+const USER_COOKIE_NAME = 'acqe_user';
 export const DEMO_PASSWORD = 'Accurate@2026';
 
-function setSessionCookie(role: NonNullable<Role>) {
+function setSessionCookie(user: AuthUser) {
   if (typeof document === 'undefined') return;
-  document.cookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(role)}; path=/; SameSite=Lax`;
+  document.cookie = `${SESSION_COOKIE_NAME}=${encodeURIComponent(user.role)}; path=/; SameSite=Lax`;
+  const cookiePayload = JSON.stringify({
+    id: user.id,
+    name: user.name,
+    avatar: user.avatar,
+    role: user.role,
+    communityRole: user.communityRole,
+    title: user.title,
+  });
+  document.cookie = `${USER_COOKIE_NAME}=${encodeURIComponent(cookiePayload)}; path=/; SameSite=Lax`;
 }
 
 function clearSessionCookie() {
   if (typeof document === 'undefined') return;
   document.cookie = `${SESSION_COOKIE_NAME}=; path=/; Max-Age=0; SameSite=Lax`;
+  document.cookie = `${USER_COOKIE_NAME}=; path=/; Max-Age=0; SameSite=Lax`;
 }
 
 const DEMO_ACCOUNTS: DemoAccount[] = [
@@ -62,6 +75,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     email: student.email,
     username: student.email.split('@')[0],
     role: 'learner' as const,
+    communityRole: 'learner' as const,
     title: student.role,
     avatar: student.avatar,
     studentId: student.id,
@@ -73,6 +87,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     email: 'rajesh.kapoor@accurategauging.com',
     username: 'rajesh.kapoor',
     role: 'manager',
+    communityRole: 'manager',
     title: 'Executive Lead',
     avatar: 'RK',
     password: DEMO_PASSWORD,
@@ -83,8 +98,20 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
     email: 'instructor@accurategauging.com',
     username: 'instructor',
     role: 'manager',
+    communityRole: 'manager',
     title: 'Lead GD&T Instructor',
     avatar: 'BD',
+    password: DEMO_PASSWORD,
+  },
+  {
+    id: 'admin-acqe',
+    name: 'Academy Admin',
+    email: 'admin@accurategauging.com',
+    username: 'admin',
+    role: 'manager',
+    communityRole: 'admin',
+    title: 'Community & LMS Admin',
+    avatar: 'AA',
     password: DEMO_PASSWORD,
   },
 ];
@@ -94,12 +121,15 @@ export function getDashboardPath(role: NonNullable<Role>): '/dashboard' | '/mana
 }
 
 function toPublicUser(account: DemoAccount): AuthUser {
+  const communityRole: CommunityAccessRole =
+    account.communityRole ?? (account.role === 'manager' ? 'manager' : 'learner');
   return {
     id: account.id,
     name: account.name,
     email: account.email,
     username: account.username,
     role: account.role,
+    communityRole,
     title: account.title,
     avatar: account.avatar,
     studentId: account.studentId,
@@ -158,8 +188,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const allAccounts = [...DEMO_ACCOUNTS, ...readRegisteredAccounts()];
         const matched = allAccounts.find((account) => account.id === parsed.userId);
         if (matched) {
-          setUser(toPublicUser(matched));
-          setSessionCookie(matched.role);
+          const publicUser = toPublicUser(matched);
+          setUser(publicUser);
+          setSessionCookie(publicUser);
         } else {
           clearSessionCookie();
         }
@@ -192,7 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const publicUser = toPublicUser(matched);
-      setSessionCookie(publicUser.role);
+      setSessionCookie(publicUser);
       setUser(publicUser);
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ userId: publicUser.id }));
@@ -242,6 +273,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: normalizedEmail,
         username: normalizedEmail.split('@')[0],
         role: 'learner',
+        communityRole: 'learner',
         title: 'Learner',
         avatar: computeInitials(trimmedName),
         enrolledCourseIds: ['gdt-fundamentals'],
@@ -251,7 +283,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       saveRegisteredAccounts([...registered, newAccount]);
 
       const publicUser = toPublicUser(newAccount);
-      setSessionCookie(publicUser.role);
+      setSessionCookie(publicUser);
       setUser(publicUser);
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ userId: publicUser.id }));
