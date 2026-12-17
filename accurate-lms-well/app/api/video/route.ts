@@ -230,8 +230,13 @@ function clampRangeHeader(rangeHeader: string): string {
 
 async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
   const sessionRole = req.cookies.get('acqe_session')?.value;
-  if (sessionRole !== 'learner' && sessionRole !== 'manager') {
-    return new NextResponse('Unauthorized: Sign in as a Student or Admin to stream course videos', {
+  if (
+    sessionRole !== 'learner' &&
+    sessionRole !== 'admin' &&
+    sessionRole !== 'manager' &&
+    sessionRole !== 'tutor'
+  ) {
+    return new NextResponse('Unauthorized: Sign in as a Student, Tutor, or Admin to stream course videos', {
       status: 401,
     });
   }

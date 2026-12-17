@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import AppFooter from './AppFooter';
-import AppHeader, { MANAGER_SUBNAV_ITEMS } from './AppHeader';
+import AppHeader, { ADMIN_SUBNAV_ITEMS, TUTOR_SUBNAV_ITEMS } from './AppHeader';
 import { DashboardSkeleton } from './Skeletons';
 import { getDashboardPath, useAuth, type Role } from '../lib/auth-context';
 import { normalizePathname } from '../lib/navigation-history';
@@ -33,28 +33,28 @@ export default function DashboardShell({
   }, [isHydrated, activeRole, role, router]);
 
   if (!isHydrated || activeRole !== role) {
-    return <DashboardSkeleton isManager={role === 'manager'} />;
+    return <DashboardSkeleton isAdmin={role === 'admin' || role === 'tutor'} />;
   }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#F5F6F8] text-[#14161A] antialiased">
       <AppHeader />
 
-      {role === 'manager' && (
+      {(role === 'admin' || role === 'tutor') && (
         <div className="border-b border-slate-200/90 bg-[#F9FAFB] print:hidden">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
             <nav
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-2"
-              aria-label="Management console sections"
+              className="flex min-h-11 items-center gap-1.5 overflow-x-auto no-scrollbar py-2 pr-4 sm:pr-0 snap-x snap-mandatory"
+              aria-label={role === 'tutor' ? 'Tutor console sections' : 'Admin console sections'}
             >
-              {MANAGER_SUBNAV_ITEMS.map((item) => {
+              {(role === 'tutor' ? TUTOR_SUBNAV_ITEMS : ADMIN_SUBNAV_ITEMS).map((item) => {
                 const active = normPath === item.href;
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs transition-colors ${
+                    className={`inline-flex min-h-9 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs transition-colors ${
                       active
                         ? 'bg-[#14161A] font-semibold text-white'
                         : 'font-medium text-[#4E5563] hover:bg-white hover:text-[#14161A]'

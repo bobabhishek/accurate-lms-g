@@ -11,7 +11,7 @@ export function AdminPageHeader({
   notice,
 }: {
   eyebrow: string;
-  title: string;
+  title: React.ReactNode;
   description: string;
   actions?: React.ReactNode;
   notice?: string | null;
@@ -28,7 +28,7 @@ export function AdminPageHeader({
         </div>
 
         {actions && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">{actions}</div>
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:shrink-0 print:hidden">{actions}</div>
         )}
       </div>
 
@@ -67,7 +67,7 @@ export function MetricTile({
       : 'text-[#14161A]';
 
   return (
-    <div className="rounded-xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between">
+    <div className="min-h-[112px] rounded-xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col justify-between">
       <div className="flex items-start justify-between gap-2">
         <span className="text-xs font-medium text-[#687080] leading-tight">{label}</span>
         <span className="shrink-0 text-[#687080]">{icon}</span>

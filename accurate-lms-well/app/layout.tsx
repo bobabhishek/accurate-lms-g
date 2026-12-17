@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AuthProvider } from './lib/auth-context';
 import { LearnerProgressProvider } from './lib/learner-progress';
+import { LmsStoreProvider } from './lib/lms-store';
 import { NavigationHistoryProvider } from './lib/navigation-history';
 
 export const metadata: Metadata = {
@@ -29,9 +30,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <AuthProvider>
-          <NavigationHistoryProvider>
-            <LearnerProgressProvider>{children}</LearnerProgressProvider>
-          </NavigationHistoryProvider>
+          <LmsStoreProvider>
+            <NavigationHistoryProvider>
+              <LearnerProgressProvider>{children}</LearnerProgressProvider>
+            </NavigationHistoryProvider>
+          </LmsStoreProvider>
         </AuthProvider>
       </body>
     </html>
