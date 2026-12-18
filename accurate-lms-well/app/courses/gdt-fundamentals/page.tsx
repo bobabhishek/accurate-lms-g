@@ -92,28 +92,37 @@ export default function GdtFundamentalsPage() {
   return (
     <LmsShell>
       {/* Course Header */}
-      <section className="border-b border-slate-200/90 bg-white">
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-8 sm:py-10">
+      <section className="relative overflow-hidden border-b border-white/10 bg-[#18181B] text-white">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-15"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px)',
+            backgroundSize: '28px 28px',
+          }}
+        />
+        <div className="relative mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-8 sm:py-10">
           <SmartBackLink
             fallbackHref="/courses"
             fallbackLabel="Back to course catalog"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white"
           />
 
           <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
             <div className="min-w-0 lg:col-span-7">
               {!isAuthenticated && (
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-950/60 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">
                     <Lock className="h-3 w-3" strokeWidth={1.5} /> Syllabus preview
                   </span>
                 </div>
               )}
 
-              <h1 className="text-2xl sm:text-[34px] font-semibold tracking-[-0.02em] text-[#14161A] leading-tight">
+              <h1 className="text-2xl sm:text-[34px] font-semibold tracking-[-0.02em] text-white leading-tight">
                 GD&amp;T Fundamentals for Manufacturing &amp; Inspection
               </h1>
 
-              <p className="mt-3 text-sm sm:text-base leading-relaxed text-[#4E5563] max-w-2xl">
+              <p className="mt-3 text-sm sm:text-base leading-relaxed text-zinc-300 max-w-2xl">
                 Build fluency in the language of design intent, from datums and degrees of freedom to feature control frames and MMC modifiers.
               </p>
 
@@ -121,7 +130,7 @@ export default function GdtFundamentalsPage() {
                 <div className="mt-6 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
                   <Link
                     href={`/courses/gdt-fundamentals/lesson/${nextPlayableLesson.no}`}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#14161A] px-5 text-xs font-medium text-white transition-colors hover:bg-[#C81E2B]"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#C8102E] px-5 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(200,16,46,0.35)] transition-colors hover:bg-[#A50D26]"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     <span>
@@ -132,13 +141,19 @@ export default function GdtFundamentalsPage() {
                   </Link>
                   <Link
                     href="/courses/gdt-fundamentals/quizzes"
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-xs font-medium text-[#14161A] transition-colors hover:border-[#C81E2B] hover:text-[#C81E2B]"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-[#27272A] px-4 text-xs font-medium text-white transition-colors hover:border-[#C8102E] hover:bg-white/10"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.5} /> Assessments &amp; Quizzes
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#FFF1F3]" strokeWidth={1.5} /> Assessments &amp; Quizzes
+                  </Link>
+                  <Link
+                    href="/courses/gdt-fundamentals/batch-qa"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-[#27272A] px-4 text-xs font-medium text-white transition-colors hover:border-[#C8102E] hover:bg-white/10"
+                  >
+                    <Lock className="h-3.5 w-3.5 text-[#C8102E]" strokeWidth={1.5} /> Private Batch Q&amp;A
                   </Link>
                   <Link
                     href={dashboardHref}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-4 text-xs font-medium text-[#4E5563] transition-colors hover:bg-white hover:text-[#14161A]"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-4 text-xs font-medium text-zinc-200 transition-colors hover:bg-white/10 hover:text-white"
                   >
                     {dashboardLabel} <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </Link>
@@ -148,13 +163,13 @@ export default function GdtFundamentalsPage() {
                   <button
                     type="button"
                     onClick={() => setLoginOpen(true)}
-                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#14161A] px-5 text-xs font-medium text-white transition-colors hover:bg-[#C81E2B]"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#C8102E] px-5 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(200,16,46,0.35)] transition-colors hover:bg-[#A50D26]"
                   >
                     <Lock className="h-3.5 w-3.5" strokeWidth={1.5} /> Sign in to watch lectures
                   </button>
                   <Link
                     href="/login"
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-xs font-medium text-[#14161A] transition-colors hover:bg-slate-50"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-[#27272A] px-4 text-xs font-medium text-white transition-colors hover:bg-white/10"
                   >
                     Sign-in page <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
                   </Link>
@@ -164,9 +179,9 @@ export default function GdtFundamentalsPage() {
 
             {/* Course Summary Card */}
             <div className="min-w-0 w-full lg:col-span-5">
-              <div className="rounded-xl border border-slate-200/90 bg-[#F5F6F8] p-5 sm:p-6">
+              <div className="rounded-xl border border-white/10 bg-[#27272A] p-5 sm:p-6 text-white shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-medium text-[#687080] tabular-nums">
+                  <span className="font-mono text-xs font-medium text-zinc-300 tabular-nums">
                     {course.courseCode}
                   </span>
                   {isAuthenticated ? (
@@ -184,22 +199,22 @@ export default function GdtFundamentalsPage() {
                   <>
                     <div className="mt-6 flex items-end justify-between">
                       <div>
-                        <div className="font-mono text-3xl sm:text-4xl font-semibold text-[#14161A] tabular-nums">
+                        <div className="font-mono text-3xl sm:text-4xl font-semibold text-white tabular-nums">
                           {progressPct}%
                         </div>
-                        <p className="mt-1 text-xs text-[#6B7280] tabular-nums">
+                        <p className="mt-1 text-xs text-zinc-300 tabular-nums">
                           {watchedCount} of {course.lessons.length} completed
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs font-semibold text-[#14161A] tabular-nums">
+                        <p className="text-xs font-semibold text-white tabular-nums">
                           3 sections · {course.lessons.length} chapters
                         </p>
-                        <p className="text-xs text-[#6B7280] tabular-nums">{course.totalDuration} total</p>
+                        <p className="text-xs text-zinc-300 tabular-nums">{course.totalDuration} total</p>
                       </div>
                     </div>
 
-                    <div className="mt-4 h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+                    <div className="mt-4 h-2 w-full rounded-full bg-white/15 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[#16A34A] transition-[width] duration-300"
                         style={{ width: `${progressPct}%` }}
@@ -209,16 +224,16 @@ export default function GdtFundamentalsPage() {
                 ) : (
                   <div className="mt-6 flex items-end justify-between">
                     <div>
-                      <div className="text-2xl sm:text-3xl font-semibold text-[#14161A] tabular-nums">
+                      <div className="text-2xl sm:text-3xl font-semibold text-white tabular-nums">
                         {course.lessons.length} chapters
                       </div>
-                      <p className="mt-1 text-xs text-[#6B7280]">Sign in required for video playback</p>
+                      <p className="mt-1 text-xs text-zinc-300">Sign in required for video playback</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs font-semibold text-[#14161A] tabular-nums">
+                      <p className="text-xs font-semibold text-white tabular-nums">
                         3 sections · 3 assessments
                       </p>
-                      <p className="text-xs text-[#6B7280] tabular-nums">{course.totalDuration}</p>
+                      <p className="text-xs text-zinc-300 tabular-nums">{course.totalDuration}</p>
                     </div>
                   </div>
                 )}

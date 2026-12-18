@@ -10,6 +10,7 @@ import {
 import { DEMO_PASSWORD, type StoredAccount } from '../../../lib/lms-accounts';
 import type { ScopedLmsStateResponse } from '../../../lib/lms-types';
 import { getServerSessionUser } from '../../../lib/lms-auth';
+import { buildQaAssertionContext, forwardToPythonApi } from '../../../lib/internal-python-api';
 import {
   buildScopedStateForUser,
   cleanText,
@@ -73,6 +74,12 @@ type AdminActionBody =
   | {
       action: 'reset_demo_data';
       confirm: boolean;
+    }
+  | {
+      action: 'set_batch_qa_access';
+      studentId: string;
+      revoked: boolean;
+      batchId?: string;
     };
 
 function makeInitials(name: string): string {
@@ -494,6 +501,39 @@ export async function POST(req: NextRequest) {
       return { store: nextStore, result: { status: 200, state: buildScopedStateForUser(nextStore, user) } };
     }
 
+    if (body.action === 'set_batch_qa_access') {
+      const target = store.students.find((s) => s.id === body.studentId);
+      if (!target) {
+        return { store, result: { status: 404, error: 'Student not found.' } };
+      }
+      const nextBatchId = cleanText(body.batchId, 40) || target.batchId;
+      const nextEntitlements = {
+        ...(store.batchQaEntitlements ?? {}),
+        [target.id]: {
+          batchId: nextBatchId,
+          courseIds: [...target.enrolledCourses],
+          revoked: Boolean(body.revoked),
+          updatedAt: new Date().toISOString(),
+          updatedBy: user.name,
+        },
+      };
+      const nextLogs = appendAudit(store.auditLogs, user.name, {
+        code: body.revoked ? 'BATCH_QA_REVOKED' : 'BATCH_QA_GRANTED',
+        category: 'enrollments',
+        target: `${target.name} · ${nextBatchId}`,
+        details: body.revoked
+          ? `Revoked private Batch Q&A access for ${target.name} (${nextBatchId}).`
+          : `Granted private Batch Q&A access for ${target.name} (${nextBatchId}).`,
+        outcome: body.revoked ? 'flagged' : 'verified',
+      });
+      const nextStore = {
+        ...store,
+        batchQaEntitlements: nextEntitlements,
+        auditLogs: nextLogs,
+      };
+      return { store: nextStore, result: { status: 200, state: buildScopedStateForUser(nextStore, user) } };
+    }
+
     if (body.action === 'reset_demo_data') {
       if (!body.confirm) {
         return { store, result: { status: 400, error: 'Explicit confirmation is required.' } };
@@ -511,8 +551,49 @@ export async function POST(req: NextRequest) {
   if ('error' in outcome) {
     return NextResponse.json({ error: outcome.error }, { status: outcome.status });
   }
-  return NextResponse.json(outcome.state, {
-    status: outcome.status,
-    headers: { 'Cache-Control': 'no-store' },
-  });
+
+  let routingSync: { synced: boolean; updatedQuestions?: number; error?: string } | undefined;
+
+  if (body.action === 'assign_tutor_course' || body.action === 'unassign_tutor_course') {
+    try {
+      const { token } = await buildQaAssertionContext(user, { courseId: body.courseId });
+      const syncRes = await forwardToPythonApi(
+        `/api/v1/admin/courses/${encodeURIComponent(body.courseId)}/sync-routing`,
+        { method: 'POST', token },
+      );
+      const syncPayload = (await syncRes.json().catch(() => null)) as
+        | { updated_questions?: number; detail?: string; error?: string }
+        | null;
+      if (syncRes.ok) {
+        routingSync = {
+          synced: true,
+          updatedQuestions:
+            typeof syncPayload?.updated_questions === 'number'
+              ? syncPayload.updated_questions
+              : undefined,
+        };
+      } else {
+        routingSync = {
+          synced: false,
+          error:
+            syncPayload?.detail ||
+            syncPayload?.error ||
+            `Routing sync returned HTTP ${syncRes.status}.`,
+        };
+      }
+    } catch (err) {
+      routingSync = {
+        synced: false,
+        error: err instanceof Error ? err.message : 'Unable to reach Python backend for routing sync.',
+      };
+    }
+  }
+
+  return NextResponse.json(
+    routingSync ? { ...outcome.state, routingSync } : outcome.state,
+    {
+      status: outcome.status,
+      headers: { 'Cache-Control': 'no-store' },
+    },
+  );
 }

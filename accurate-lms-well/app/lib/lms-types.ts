@@ -73,6 +73,14 @@ export type TutorStudentNote = {
   authorId: string;
 };
 
+export type BatchQaEntitlementOverride = {
+  batchId: string;
+  courseIds: string[];
+  revoked?: boolean;
+  updatedAt: string;
+  updatedBy: string;
+};
+
 export type LmsStore = {
   students: Student[];
   tutors: TutorProfile[];
@@ -81,6 +89,12 @@ export type LmsStore = {
   auditLogs: AuditLogEntry[];
   registeredUsers: StoredAccount[];
   learnerProgressByUser: Record<string, ServerLearnerProgressRecord>;
+  batchQaEntitlements?: Record<string, BatchQaEntitlementOverride>;
+  routingSync?: {
+    synced: boolean;
+    updatedQuestions?: number;
+    error?: string;
+  };
   updatedAt: string;
 };
 
@@ -94,5 +108,11 @@ export type ScopedLmsStateResponse = {
   learnerProgress: ServerLearnerProgressRecord;
   courseRatings: Record<string, CourseRatingSummary>;
   chapterRatings: Record<string, Record<number, CourseRatingSummary>>;
+  batchQaEntitlements?: Record<string, BatchQaEntitlementOverride>;
+  routingSync?: {
+    synced: boolean;
+    updatedQuestions?: number;
+    error?: string;
+  };
   updatedAt: string;
 };

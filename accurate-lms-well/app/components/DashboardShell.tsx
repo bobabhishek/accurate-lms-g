@@ -37,11 +37,11 @@ export default function DashboardShell({
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5F6F8] text-[#14161A] antialiased">
+    <div className="flex min-h-screen flex-col bg-[#F5F2F3] text-[#18181B] antialiased">
       <AppHeader />
 
       {(role === 'admin' || role === 'tutor') && (
-        <div className="border-b border-slate-200/90 bg-[#F9FAFB] print:hidden">
+        <div className="border-b border-[#E4E0E2] bg-white/95 backdrop-blur-xs shadow-[0_1px_3px_rgba(24,24,27,0.04)] print:hidden">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10">
             <nav
               className="flex min-h-11 items-center gap-1.5 overflow-x-auto no-scrollbar py-2 pr-4 sm:pr-0 snap-x snap-mandatory"
@@ -54,13 +54,13 @@ export default function DashboardShell({
                     key={item.href}
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`inline-flex min-h-9 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs transition-colors ${
+                    className={`inline-flex min-h-9 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs transition-all duration-150 ${
                       active
-                        ? 'bg-[#14161A] font-semibold text-white'
-                        : 'font-medium text-[#4E5563] hover:bg-white hover:text-[#14161A]'
+                        ? 'bg-[#18181B] font-semibold text-white shadow-xs'
+                        : 'font-medium text-[#64748B] hover:bg-[#FFF1F3] hover:text-[#18181B]'
                     }`}
                   >
-                    <span className={active ? 'text-[#C81E2B]' : 'text-[#687080]'}>{item.icon}</span>
+                    <span className={active ? 'text-[#C8102E]' : 'text-[#64748B]'}>{item.icon}</span>
                     <span>{item.label}</span>
                   </Link>
                 );

@@ -1,6 +1,7 @@
 import https from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { NextRequest, NextResponse } from 'next/server';
+import { getServerSessionUser } from '../../lib/lms-auth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -229,13 +230,8 @@ function clampRangeHeader(rangeHeader: string): string {
 }
 
 async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
-  const sessionRole = req.cookies.get('acqe_session')?.value;
-  if (
-    sessionRole !== 'learner' &&
-    sessionRole !== 'admin' &&
-    sessionRole !== 'manager' &&
-    sessionRole !== 'tutor'
-  ) {
+  const sessionUser = await getServerSessionUser(req);
+  if (!sessionUser) {
     return new NextResponse('Unauthorized: Sign in as a Student, Tutor, or Admin to stream course videos', {
       status: 401,
     });
@@ -254,9 +250,9 @@ async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
     return new NextResponse('Invalid URL parameter', { status: 400 });
   }
 
-  // Security: Only allow proxying from trusted Azure Blob Storage hosts
-  if (targetUrl.protocol !== 'https:' || !targetUrl.hostname.endsWith('.blob.core.windows.net')) {
-    return new NextResponse('Forbidden: Only HTTPS Azure Blob Storage URLs are supported', {
+  // Security: Only allow proxying from the exact trusted Azure Blob Storage host
+  if (targetUrl.protocol !== 'https:' || targetUrl.hostname !== 'accuratelmsstorage.blob.core.windows.net') {
+    return new NextResponse('Forbidden: Only trusted Accurate LMS Azure Blob Storage URLs are supported', {
       status: 403,
     });
   }

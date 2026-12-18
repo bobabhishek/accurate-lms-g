@@ -41,6 +41,9 @@ interface VideoPlayerProps {
   activeLanguage?: VideoLanguage;
   onLanguageChange?: (lang: VideoLanguage) => void;
   onProgressMilestone?: (currentTime: number, duration: number, completed: boolean) => void;
+  onPlaybackTimeChange?: (currentTime: number, duration: number) => void;
+  seekRequest?: { time: number; language?: VideoLanguage | null; nonce: number } | null;
+  onSeekFeedback?: (feedback: { status: 'seeked' | 'clamped' | 'unavailable'; message: string }) => void;
   onEnded?: () => void;
   nextLessonHref?: string;
   className?: string;
@@ -101,6 +104,9 @@ export default function VideoPlayer({
   activeLanguage = 'en',
   onLanguageChange,
   onProgressMilestone,
+  onPlaybackTimeChange,
+  seekRequest = null,
+  onSeekFeedback,
   onEnded,
   className = '',
   edgeToEdgeMobile = false,
@@ -127,6 +133,7 @@ export default function VideoPlayer({
   const autoplayPendingRef = useRef(false);
   const proxyRetryCountRef = useRef(0);
   const pendingResumeTimeRef = useRef<number | null>(null);
+  const deepLinkTargetRef = useRef<{ time: number; language: VideoLanguage | null; nonce: number } | null>(null);
   const languageSwitchRef = useRef<{ resumeTime: number; shouldPlay: boolean } | null>(null);
   const pendingLangToastRef = useRef<VideoLanguage | null>(null);
   const playbackRateRef = useRef(1);
@@ -147,6 +154,12 @@ export default function VideoPlayer({
 
   const onProgressMilestoneRef = useRef(onProgressMilestone);
   onProgressMilestoneRef.current = onProgressMilestone;
+
+  const onPlaybackTimeChangeRef = useRef(onPlaybackTimeChange);
+  onPlaybackTimeChangeRef.current = onPlaybackTimeChange;
+
+  const onSeekFeedbackRef = useRef(onSeekFeedback);
+  onSeekFeedbackRef.current = onSeekFeedback;
 
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
@@ -224,7 +237,11 @@ export default function VideoPlayer({
     const lessonChanged = prevLessonKeyRef.current !== resolvedLessonKey;
     const urlChanged = prevVideoUrlRef.current !== resolvedVideoUrl;
 
-    if (!lessonChanged && !urlChanged) return;
+    if (!lessonChanged && !urlChanged) {
+      maxWatchedTimeRef.current = Math.max(maxWatchedTimeRef.current, initialMaxWatched);
+      setMaxWatchedTime((prev) => Math.max(prev, initialMaxWatched));
+      return;
+    }
 
     prevLessonKeyRef.current = resolvedLessonKey;
     prevVideoUrlRef.current = resolvedVideoUrl;
@@ -233,27 +250,50 @@ export default function VideoPlayer({
     seekingRef.current = false;
     setHasError(false);
 
+    const activeDeepLink = deepLinkTargetRef.current;
+
     if (lessonChanged) {
       languageSwitchRef.current = null;
       pendingLangToastRef.current = null;
-      hasStartedRef.current = false;
       autoplayPendingRef.current = false;
-      pendingResumeTimeRef.current = null;
       maxWatchedTimeRef.current = initialMaxWatched;
       setMaxWatchedTime(initialMaxWatched);
       setIsPlaying(false);
-      setHasStarted(false);
-      setCurrentTime(0);
       setDuration(0);
       setBuffered(0);
-      setIsLoading(false);
       setPlayerNotice(null);
+
+      if (activeDeepLink) {
+        pendingResumeTimeRef.current = activeDeepLink.time;
+        hasStartedRef.current = true;
+        setHasStarted(true);
+        setCurrentTime(activeDeepLink.time);
+        setIsLoading(true);
+      } else {
+        pendingResumeTimeRef.current = null;
+        hasStartedRef.current = false;
+        setHasStarted(false);
+        setCurrentTime(0);
+        setIsLoading(false);
+        onPlaybackTimeChangeRef.current?.(0, 0);
+      }
       return;
     }
 
     // Same chapter, language switched: preserve exact playback timestamp & play state
+    // unless a deep-link seek target is active.
     const pendingSwitch = languageSwitchRef.current;
     languageSwitchRef.current = null;
+    if (activeDeepLink) {
+      pendingResumeTimeRef.current = activeDeepLink.time;
+      autoplayPendingRef.current = false;
+      hasStartedRef.current = true;
+      setHasStarted(true);
+      setCurrentTime(activeDeepLink.time);
+      setIsLoading(true);
+      return;
+    }
+
     const resumeAt = pendingSwitch?.resumeTime ?? videoRef.current?.currentTime ?? 0;
     const shouldPlay = pendingSwitch?.shouldPlay ?? !Boolean(videoRef.current?.paused ?? true);
 
@@ -291,6 +331,106 @@ export default function VideoPlayer({
       if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!seekRequest) return;
+    const video = videoRef.current;
+    if (!video || hasError) {
+      const msg = 'Video is currently unavailable. Retry playback before jumping to a timestamp.';
+      showToastNotice(msg);
+      onSeekFeedbackRef.current?.({ status: 'unavailable', message: msg });
+      return;
+    }
+
+    let target = Math.max(0, seekRequest.time);
+    let clampedForSeek = false;
+    if (restrictForwardSeekRef.current && target > maxWatchedTimeRef.current + 1.25) {
+      target = Math.max(0, maxWatchedTimeRef.current);
+      clampedForSeek = true;
+    }
+
+    const reqLang = seekRequest.language;
+    deepLinkTargetRef.current = {
+      time: target,
+      language: reqLang ?? null,
+      nonce: seekRequest.nonce,
+    };
+    hasStartedRef.current = true;
+    setHasStarted(true);
+    console.info('[VideoPlayer] Seek requested:', {
+      time: target,
+      language: reqLang ?? activeLanguageRef.current,
+    });
+
+    if (reqLang && reqLang !== activeLanguageRef.current) {
+      const targetUrl = languageSourcesRef.current?.[reqLang];
+      if (!targetUrl) {
+        const langLabel = LANGUAGE_LABELS.find((l) => l.id === reqLang)?.label ?? reqLang.toUpperCase();
+        const msg = `${langLabel} video track is not available for this lesson.`;
+        showToastNotice(msg);
+        onSeekFeedbackRef.current?.({ status: 'unavailable', message: msg });
+        return;
+      }
+      languageSwitchRef.current = {
+        resumeTime: target,
+        shouldPlay: !video.paused,
+      };
+      pendingLangToastRef.current = reqLang;
+      onLanguageChangeRef.current?.(reqLang);
+      if (clampedForSeek) {
+        const msg = 'Watch up to this point before skipping ahead';
+        showToastNotice(msg);
+        onSeekFeedbackRef.current?.({ status: 'clamped', message: msg });
+      } else {
+        onSeekFeedbackRef.current?.({
+          status: 'seeked',
+          message: `Switched to ${reqLang.toUpperCase()} at ${formatTime(target)}`,
+        });
+      }
+      return;
+    }
+
+    if (!isFinite(video.duration) || video.duration <= 0) {
+      pendingResumeTimeRef.current = target;
+      const msg = clampedForSeek
+        ? 'Watch up to this point before skipping ahead'
+        : `Seeking to ${formatTime(target)} once video loads...`;
+      showToastNotice(msg);
+      onSeekFeedbackRef.current?.({
+        status: clampedForSeek ? 'clamped' : 'seeked',
+        message: msg,
+      });
+      return;
+    }
+
+    let clampedForDuration = false;
+    if (target > video.duration) {
+      target = video.duration;
+      clampedForDuration = true;
+    }
+
+    hasStartedRef.current = true;
+    setHasStarted(true);
+    seekingRef.current = true;
+    video.currentTime = target;
+    setCurrentTime(target);
+    onPlaybackTimeChangeRef.current?.(target, video.duration);
+
+    if (clampedForSeek) {
+      const msg = 'Watch up to this point before skipping ahead';
+      showToastNotice(msg);
+      onSeekFeedbackRef.current?.({ status: 'clamped', message: msg });
+    } else if (clampedForDuration) {
+      const msg = 'Timestamp exceeds video duration; jumped to the end.';
+      showToastNotice(msg);
+      onSeekFeedbackRef.current?.({ status: 'clamped', message: msg });
+    } else {
+      onSeekFeedbackRef.current?.({
+        status: 'seeked',
+        message: `Jumped to ${formatTime(target)}`,
+      });
+    }
+  }, [seekRequest, hasError, showToastNotice]);
 
   /* ── Controls visibility ─────────────────────────────────── */
   const showControlsTemporarily = useCallback(() => {
@@ -332,6 +472,7 @@ export default function VideoPlayer({
       if (!seekingRef.current && !isDraggingRef.current && !video.seeking) {
         const nowTime = video.currentTime;
         setCurrentTime(nowTime);
+        onPlaybackTimeChangeRef.current?.(nowTime, isFinite(video.duration) ? video.duration : 0);
 
         const delta = nowTime - maxWatchedTimeRef.current;
         if (delta > 0 && delta <= 3.0) {
@@ -361,11 +502,13 @@ export default function VideoPlayer({
       if (pendingResumeTimeRef.current !== null && isFinite(video.duration) && video.duration > 0) {
         const resumeAt = Math.max(0, Math.min(video.duration, pendingResumeTimeRef.current));
         pendingResumeTimeRef.current = null;
-        if (resumeAt > 0.05) {
-          seekingRef.current = true;
-          setCurrentTime(resumeAt);
-          video.currentTime = resumeAt;
-        }
+        seekingRef.current = true;
+        setCurrentTime(resumeAt);
+        video.currentTime = resumeAt;
+        console.info('[VideoPlayer] Seek applied on loadedmetadata:', {
+          requested: resumeAt,
+          duration: video.duration,
+        });
       }
     };
     const onDurationChange = () => {
@@ -377,6 +520,14 @@ export default function VideoPlayer({
     const onCanPlay = () => {
       setIsLoading(false);
       setHasError(false);
+      if (pendingResumeTimeRef.current !== null && isFinite(video.duration) && video.duration > 0) {
+        const resumeAt = Math.max(0, Math.min(video.duration, pendingResumeTimeRef.current));
+        pendingResumeTimeRef.current = null;
+        seekingRef.current = true;
+        setCurrentTime(resumeAt);
+        video.currentTime = resumeAt;
+        console.info('[VideoPlayer] Seek applied on canplay:', { requested: resumeAt });
+      }
       if (autoplayPendingRef.current) {
         autoplayPendingRef.current = false;
         video.play().catch(() => {
@@ -407,7 +558,13 @@ export default function VideoPlayer({
       setIsLoading(false);
       seekingRef.current = false;
       pendingResumeTimeRef.current = null;
+      deepLinkTargetRef.current = null;
       setCurrentTime(video.currentTime);
+      console.info('[VideoPlayer] Seek completed:', { currentTime: video.currentTime });
+      onPlaybackTimeChangeRef.current?.(
+        video.currentTime,
+        isFinite(video.duration) ? video.duration : 0,
+      );
       if (seekTimeoutRef.current) {
         clearTimeout(seekTimeoutRef.current);
         seekTimeoutRef.current = null;

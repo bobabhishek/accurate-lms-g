@@ -223,6 +223,7 @@ export default function Lesson01Page() {
 
   return (
     <LessonWorkspace
+      courseId="gdt-fundamentals"
       lesson={lesson}
       nextHref="/courses/gdt-fundamentals/lesson/02"
       nextLabel="Next: Ch 02"

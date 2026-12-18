@@ -43,8 +43,9 @@ type KpiFocus = 'courses' | 'students' | 'completion' | 'certification';
 export default function TutorOverviewPage() {
   const { user } = useAuth();
   const { students: liveStudents, tutors } = useLmsStore();
-  const assignedIds = tutors[0]?.assignedCourseIds ?? user?.assignedCourseIds;
-  const { activeCourses } = useMemo(
+  const tutorProfile = tutors.find((t) => t.id === user?.id) ?? tutors[0];
+  const assignedIds = tutorProfile?.assignedCourseIds ?? user?.assignedCourseIds;
+  const { activeCourses, catalog } = useMemo(
     () => getTutorCourses(assignedIds),
     [assignedIds],
   );
@@ -89,7 +90,7 @@ export default function TutorOverviewPage() {
         : 0;
 
     return {
-      totalCourses: activeCourses.length,
+      totalCourses: activeCourses.length + catalog.length,
       totalStudents,
       activelyLearning,
       fallingBehindList,
@@ -97,7 +98,7 @@ export default function TutorOverviewPage() {
       certReadyCount,
       avgCompletion,
     };
-  }, [activeCourses.length, primaryCourseId, students]);
+  }, [activeCourses.length, catalog.length, primaryCourseId, students]);
 
   const focusedStudents = useMemo(() => {
     if (kpiFocus === 'completion') {
@@ -171,7 +172,10 @@ export default function TutorOverviewPage() {
               id: 'courses' as const,
               label: 'Assigned courses',
               value: String(metrics.totalCourses),
-              subtext: activeCourses.map((c) => c.shortTitle).join(', ') || 'No courses',
+              subtext:
+                [...activeCourses.map((c) => c.shortTitle), ...catalog.map((c) => c.shortTitle)].join(
+                  ', ',
+                ) || 'No courses',
               icon: <BookOpen className="h-4 w-4" strokeWidth={1.5} />,
               toneClass: 'text-[#14161A]',
             },

@@ -134,29 +134,54 @@ export default function LearnerDashboard() {
   return (
     <DashboardShell role="learner">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-6 sm:py-8 space-y-8">
-        {/* Learner Header + Standing Card */}
-        <section className="rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="min-w-0">
-              <span className="font-mono text-xs font-medium text-[#C81E2B]">
+        {/* Learner Hero Header + Standing Card */}
+        <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#18181B] p-6 sm:p-7 text-white shadow-[0_12px_32px_rgba(24,24,27,0.14)]">
+          <div
+            className="pointer-events-none absolute inset-0 opacity-15"
+            style={{
+              backgroundImage:
+                'linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px)',
+              backgroundSize: '28px 28px',
+            }}
+          />
+          <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0 space-y-2.5">
+              <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FFF1F3]">
+                <span className="h-2 w-2 rounded-full bg-[#C8102E]" aria-hidden="true" />
                 Learner portal · My learning
               </span>
-              <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-[-0.015em] text-[#14161A] leading-tight">
+              <h1 className="text-2xl sm:text-[32px] font-semibold tracking-[-0.02em] text-white leading-tight">
                 Welcome back, {student.name}
               </h1>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <Link
+                  href={`/courses/gdt-fundamentals/lesson/${nextPlayableLesson.no}/`}
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#C8102E] px-4 text-xs font-semibold text-white shadow-[0_4px_14px_rgba(200,16,46,0.35)] transition-colors hover:bg-[#A50D26]"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  <span>Continue Ch {nextPlayableLesson.no}</span>
+                </Link>
+                <Link
+                  href="/courses/gdt-fundamentals/batch-qa/"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/15 bg-[#27272A] px-4 text-xs font-medium text-white transition-colors hover:border-[#C8102E] hover:bg-white/10"
+                >
+                  <Lock className="h-3.5 w-3.5 text-[#FFF1F3]" />
+                  <span>Private Batch Q&amp;A</span>
+                </Link>
+              </div>
             </div>
 
-            <div className="flex items-center gap-3.5 rounded-xl border border-slate-200/90 bg-[#F5F6F8] px-4 py-3 shrink-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-xs font-semibold text-[#14161A]">
+            <div className="flex items-center gap-3.5 rounded-xl border border-white/10 bg-[#27272A] px-4 py-3.5 shrink-0 shadow-xs">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#18181B] text-xs font-semibold text-white">
                 {student.avatar}
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-[#14161A] tabular-nums">
+                <p className="text-sm font-semibold text-white tabular-nums">
                   {currentUserEntry
                     ? `Rank #${currentUserEntry.rank} · ${currentUserEntry.points} pts`
                     : `${completedChapterCount} of ${totalGdtChapters} chapters`}
                 </p>
-                <p className="text-xs text-[#687080] tabular-nums">
+                <p className="text-xs text-zinc-400 tabular-nums">
                   {completedChapterCount} of {totalGdtChapters} chapters · {gatesClearedCount}/
                   {UNIT1_GATE_EXAMS.length} milestone assessments
                 </p>
@@ -201,7 +226,7 @@ export default function LearnerDashboard() {
           ].map((stat) => (
             <article
               key={stat.label}
-              className="min-h-[112px] rounded-xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col justify-between gap-3"
+              className="min-h-[112px] rounded-xl border border-[#E4E0E2] bg-white p-4 sm:p-5 shadow-[0_2px_8px_rgba(24,24,27,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[0_10px_24px_rgba(24,24,27,0.08)] flex flex-col justify-between gap-3"
             >
               <header className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#687080]">{stat.label}</span>

@@ -28,16 +28,17 @@ export default function HelpSupportPage() {
 
   return (
     <PublicShell>
-      <section className="border-b border-slate-200/90 bg-white">
+      <section className="border-b border-[#E5E7EB] bg-[#18181B] text-white">
         <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8 sm:py-10 lg:px-10">
           <SmartBackLink
             fallbackHref="/"
             fallbackLabel="Back to portal"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-300 hover:text-white"
           />
-          <h1 className="mt-3 text-2xl sm:text-[28px] font-semibold tracking-[-0.015em] text-[#14161A]">
+          <h1 className="mt-3 text-2xl sm:text-[28px] font-semibold tracking-[-0.015em] text-white">
             Help and learner support
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-[#4E5563]">
+          <p className="mt-1.5 max-w-2xl text-sm text-zinc-300">
             Technical assistance for course access, video playback, assessments, and certificate verification.
           </p>
         </div>
@@ -48,14 +49,14 @@ export default function HelpSupportPage() {
           <h2 className="text-lg font-semibold text-[#14161A]">Common questions</h2>
           <div className="space-y-3">
             {supportTopics.map((item) => (
-              <div key={item.question} className="rounded-xl border border-slate-200/90 bg-white p-4">
-                <h3 className="text-sm font-semibold text-[#14161A]">{item.question}</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#4E5563]">{item.answer}</p>
+              <div key={item.question} className="rounded-xl border border-[#E4E0E2] bg-white p-4 shadow-[0_2px_8px_rgba(24,24,27,0.04)]">
+                <h3 className="text-sm font-semibold text-[#18181B]">{item.question}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#64748B]">{item.answer}</p>
               </div>
             ))}
           </div>
 
-          <div className="rounded-xl border border-slate-200/90 bg-white p-5 space-y-3 text-xs text-[#4E5563]">
+          <div className="rounded-xl border border-[#E4E0E2] bg-white p-5 space-y-3 text-xs text-[#4E5563] shadow-[0_2px_8px_rgba(24,24,27,0.04)]">
             <p className="text-sm font-semibold text-[#14161A]">Direct support channels</p>
             <p className="flex items-center gap-2.5">
               <Mail className="h-4 w-4 shrink-0 text-[#687080]" strokeWidth={1.5} />

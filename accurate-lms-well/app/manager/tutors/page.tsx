@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AdminPageHeader, ProgressMeter } from '../../components/AdminUi';
+import AdminQaOversightCard from '../../components/AdminQaOversightCard';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
@@ -45,11 +46,30 @@ export default function TutorManagementPage() {
       : await assignTutorCourse(tutorId, courseId);
     setBusyKey(null);
     if (res.ok) {
-      setNotice(
-        currentlyAssigned
-          ? `Removed "${courseTitle}" from ${tutorEmail}.`
-          : `Assigned "${courseTitle}" to ${tutorEmail}.`,
-      );
+      const syncInfo = (
+        res as { routingSync?: { synced: boolean; updatedQuestions?: number; error?: string } }
+      ).routingSync;
+      if (syncInfo && !syncInfo.synced) {
+        setNotice(
+          `${
+            currentlyAssigned ? 'Removed' : 'Assigned'
+          } "${courseTitle}" for ${tutorEmail}, but backend Q&A routing sync failed: ${
+            syncInfo.error || 'Unknown error'
+          }.`,
+        );
+      } else {
+        const syncedCount =
+          typeof syncInfo?.updatedQuestions === 'number'
+            ? ` (${syncInfo.updatedQuestions} Q&A routing record${
+                syncInfo.updatedQuestions === 1 ? '' : 's'
+              } synced)`
+            : '';
+        setNotice(
+          currentlyAssigned
+            ? `Removed "${courseTitle}" from ${tutorEmail}.${syncedCount}`
+            : `Assigned "${courseTitle}" to ${tutorEmail}.${syncedCount}`,
+        );
+      }
     } else {
       setNotice(res.error || 'Unable to update course assignment.');
     }
@@ -296,6 +316,9 @@ export default function TutorManagementPage() {
           })}
         </div>
       )}
+
+      {/* Q&A Routing & Unassigned Questions Oversight */}
+      <AdminQaOversightCard />
 
       {/* Recent Tutor Support Notes (Admin visibility) */}
       <Card className="p-5 sm:p-6 space-y-3">

@@ -30,8 +30,14 @@ type ManagerStoreValue = {
   chapterRatings: Record<string, Record<number, CourseRatingSummary>>;
   hasCustomChanges: boolean;
   enrollStudent: (input: EnrollStudentInput) => Promise<Student | null>;
-  assignTutorCourse: (tutorId: string, courseId: string) => Promise<{ ok: boolean; error?: string }>;
-  unassignTutorCourse: (tutorId: string, courseId: string) => Promise<{ ok: boolean; error?: string }>;
+  assignTutorCourse: (
+    tutorId: string,
+    courseId: string,
+  ) => Promise<{ ok: boolean; error?: string; routingSync?: { synced: boolean; updatedQuestions?: number; error?: string } }>;
+  unassignTutorCourse: (
+    tutorId: string,
+    courseId: string,
+  ) => Promise<{ ok: boolean; error?: string; routingSync?: { synced: boolean; updatedQuestions?: number; error?: string } }>;
   updateCertificateStatus: (
     studentId: string,
     status: CertificateStatus,
