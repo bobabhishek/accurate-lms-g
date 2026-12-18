@@ -13,7 +13,7 @@ import {
   Play,
   ShieldCheck,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import LmsShell, { Panel } from '../../components/LmsShell';
 import LoginDrawer from '../../components/LoginDrawer';
 import SmartBackLink from '../../components/SmartBackLink';
@@ -36,6 +36,8 @@ export default function GdtFundamentalsPage() {
   const dashboardHref = role ? getDashboardPath(role) : '/login';
   const dashboardLabel = role === 'manager' ? 'Dashboard' : 'My learning';
   const [loginOpen, setLoginOpen] = useState(false);
+  const [access, setAccess] = useState<{ videoAccess: Record<string, boolean>; unlocked: boolean } | null>(null);
+  useEffect(() => { if (!isAuthenticated) return; fetch('/api/courses/access?courseId=gdt-fundamentals', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(setAccess).catch(() => setAccess(null)); }, [isAuthenticated]);
 
   // All 3 Udemy sections start expanded so visitors immediately see the structured curriculum
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
@@ -344,9 +346,7 @@ export default function GdtFundamentalsPage() {
                             const quizSummary = quizMeta
                               ? getChapterScoreSummary(quizMeta, progress[chNum], passPercentage)
                               : null;
-                            const unlocked =
-                              isAuthenticated &&
-                              isChapterUnlocked('gdt-fundamentals', chNum, role);
+                            const unlocked = Boolean(access?.videoAccess[lesson.no]);
                             const watched =
                               isAuthenticated && isChapterCompleted('gdt-fundamentals', chNum);
                             const isPassed = isAuthenticated && Boolean(quizSummary?.passed);
@@ -409,10 +409,7 @@ export default function GdtFundamentalsPage() {
                                       <span>Sign in</span>
                                     </button>
                                   ) : !unlocked ? (
-                                    <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-100 px-3 text-xs font-medium text-[#6B7280] cursor-not-allowed">
-                                      <Lock className="h-3 w-3" strokeWidth={1.5} />
-                                      <span>Locked</span>
-                                    </span>
+                                    <><Link href="/courses/gdt-fundamentals/checkout?plan=gdt-fundamentals" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#14161A] px-3 text-xs font-medium text-white"> <Lock className="h-3 w-3" />Unlock course</Link><Link href="/courses/fee-exemption?courseId=gdt-fundamentals" className="inline-flex h-9 items-center rounded-lg border px-3 text-xs">Request fee exemption</Link></>
                                   ) : lesson.videoUrl ? (
                                     <>
                                       <Link
