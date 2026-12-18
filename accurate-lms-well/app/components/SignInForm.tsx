@@ -12,6 +12,9 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
 
 export default function SignInForm({
   compact = false,
@@ -37,16 +40,16 @@ export default function SignInForm({
     setError(null);
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const result =
       mode === 'signin'
-        ? loginWithCredentials(
+        ? await loginWithCredentials(
             identifier,
             password,
             stayOnPage ? { redirectTo: null } : undefined,
           )
-        : registerLearner(
+        : await registerLearner(
             fullName,
             identifier,
             password,
@@ -63,38 +66,12 @@ export default function SignInForm({
 
   return (
     <div className="w-full">
-      <div
-        role="tablist"
-        aria-label="Account access mode"
-        className="mb-5 grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-medium"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'signin'}
-          onClick={() => switchMode('signin')}
-          className={`h-8 rounded-md transition-colors ${
-            mode === 'signin'
-              ? 'bg-white text-[#14161A] shadow-sm font-semibold'
-              : 'text-[#6B7280] hover:text-[#14161A]'
-          }`}
-        >
-          Sign in
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'register'}
-          onClick={() => switchMode('register')}
-          className={`h-8 rounded-md transition-colors ${
-            mode === 'register'
-              ? 'bg-white text-[#14161A] shadow-sm font-semibold'
-              : 'text-[#6B7280] hover:text-[#14161A]'
-          }`}
-        >
-          Create account
-        </button>
-      </div>
+      <Tabs value={mode} onValueChange={(v) => switchMode(v as 'signin' | 'register')} className="mb-5">
+        <TabsList aria-label="Account access mode">
+          <TabsTrigger value="signin">Sign in</TabsTrigger>
+          <TabsTrigger value="register">Create account</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {error && (
@@ -120,7 +97,7 @@ export default function SignInForm({
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
                 strokeWidth={1.5}
               />
-              <input
+              <Input
                 id={`${prefix}-register-name`}
                 type="text"
                 autoComplete="name"
@@ -130,7 +107,7 @@ export default function SignInForm({
                   if (error) setError(null);
                 }}
                 placeholder="Enter your full name"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-[#14161A] placeholder:text-[#6B7280]/70 outline-none transition-colors focus:border-[#C81E2B]"
+                className="pl-9"
               />
             </div>
           </div>
@@ -148,7 +125,7 @@ export default function SignInForm({
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
               strokeWidth={1.5}
             />
-            <input
+            <Input
               id={`${prefix}-${mode}-email`}
               type={mode === 'signin' ? 'text' : 'email'}
               autoComplete={mode === 'signin' ? 'username' : 'email'}
@@ -160,7 +137,7 @@ export default function SignInForm({
               placeholder={
                 mode === 'signin' ? 'name@accurategauging.com' : 'you@example.com'
               }
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-[#14161A] placeholder:text-[#6B7280]/70 outline-none transition-colors focus:border-[#C81E2B]"
+              className="pl-9"
             />
           </div>
         </div>
@@ -177,7 +154,7 @@ export default function SignInForm({
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
               strokeWidth={1.5}
             />
-            <input
+            <Input
               id={`${prefix}-${mode}-password`}
               type={showPassword ? 'text' : 'password'}
               autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
@@ -189,7 +166,7 @@ export default function SignInForm({
               placeholder={
                 mode === 'signin' ? 'Enter your password' : 'Minimum 6 characters'
               }
-              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-10 text-sm text-[#14161A] placeholder:text-[#6B7280]/70 outline-none transition-colors focus:border-[#C81E2B]"
+              className="pl-9 pr-10"
             />
             <button
               type="button"
@@ -215,13 +192,10 @@ export default function SignInForm({
           </div>
         )}
 
-        <button
-          type="submit"
-          className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#14161A] px-5 text-xs font-medium text-white transition-colors hover:bg-[#C81E2B]"
-        >
+        <Button type="submit" className="h-10 w-full">
           <span>{mode === 'signin' ? 'Sign in' : 'Create learner account'}</span>
           <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
-        </button>
+        </Button>
       </form>
     </div>
   );

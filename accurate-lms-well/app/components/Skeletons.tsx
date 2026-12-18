@@ -1,6 +1,13 @@
 'use client';
 
-export function DashboardSkeleton({ isManager = false }: { isManager?: boolean }) {
+export function DashboardSkeleton({
+  isAdmin = false,
+  isManager = false,
+}: {
+  isAdmin?: boolean;
+  isManager?: boolean;
+}) {
+  const showSubnav = isAdmin || isManager;
   return (
     <div
       className="flex min-h-screen flex-col bg-[#F5F6F8] antialiased"
@@ -22,7 +29,7 @@ export function DashboardSkeleton({ isManager = false }: { isManager?: boolean }
         </div>
       </div>
 
-      {isManager && (
+      {showSubnav && (
         <div className="border-b border-slate-200/90 bg-[#F9FAFB]">
           <div className="mx-auto flex max-w-[1440px] items-center gap-2 px-4 py-2 sm:px-8 lg:px-10">
             <div className="h-7 w-28 rounded-lg shimmer" />

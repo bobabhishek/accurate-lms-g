@@ -1,12 +1,12 @@
 'use client';
-import { FormEvent, useState } from 'react';
+import { FormEvent, Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { COURSES_ACCESS_CONFIG, getPurchasePlan } from '../../../lib/courses-access-config';
 import { catalogCourses } from '../../../lib/data';
 import LmsShell, { Panel } from '../../../components/LmsShell';
 import SmartBackLink from '../../../components/SmartBackLink';
 
-export default function CheckoutPage() {
+function CheckoutContent() {
   const params = useSearchParams(); const initial = params.get('plan') ?? 'gdt-fundamentals';
   const [planId, setPlanId] = useState(getPurchasePlan(initial) ? initial : 'gdt-fundamentals');
   const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [success, setSuccess] = useState(false);
@@ -16,4 +16,12 @@ export default function CheckoutPage() {
   <div className="mt-5 flex justify-between rounded-lg bg-slate-50 p-4"><span>{title}</span><strong>{COURSES_ACCESS_CONFIG.currencySymbol}{plan?.amount.toLocaleString('en-IN')}</strong></div>
   {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}{success ? <p role="status" className="mt-4 text-sm text-emerald-700">Purchase saved. Course access is unlocked.</p> : <form onSubmit={submit} className="mt-5"><button disabled={busy} className="h-11 rounded-lg bg-[#14161A] px-5 font-medium text-white">{busy ? 'Saving…' : confirm ? COURSES_ACCESS_CONFIG.labels.confirmPurchase : COURSES_ACCESS_CONFIG.labels.pay}</button>{confirm && <p className="mt-2 text-sm">Confirm this mock purchase. No payment will be charged.</p>}</form>}
   </Panel></section></LmsShell>;
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense fallback={null}>
+      <CheckoutContent />
+    </Suspense>
+  );
 }

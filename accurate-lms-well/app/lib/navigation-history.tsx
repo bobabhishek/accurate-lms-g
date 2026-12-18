@@ -62,6 +62,18 @@ export function getRouteBackLabel(href: string): string {
   if (path === '/manager/reports') {
     return 'Back to Policies & certs';
   }
+  if (path === '/tutor') {
+    return 'Back to Tutor overview';
+  }
+  if (path === '/tutor/courses') {
+    return 'Back to My Courses';
+  }
+  if (path === '/tutor/students') {
+    return 'Back to My Students';
+  }
+  if (path === '/tutor/engagement') {
+    return 'Back to Engagement & Ratings';
+  }
   if (path === '/courses/gdt-fundamentals') {
     return 'Back to GD&T Fundamentals';
   }
@@ -294,7 +306,9 @@ export function NavigationHistoryProvider({ children }: { children: React.ReactN
         // Never send an authenticated user back to /login
         if (role && candidatePath === '/login') continue;
         // Enforce role boundaries on back candidates
-        if (candidatePath.startsWith('/manager') && role !== 'manager') continue;
+        if (candidatePath.startsWith('/manager') && role !== 'admin') continue;
+        if (candidatePath.startsWith('/admin') && role !== 'admin') continue;
+        if (candidatePath.startsWith('/tutor') && role !== 'tutor') continue;
         if (candidatePath === '/dashboard' && role !== 'learner') continue;
 
         return {

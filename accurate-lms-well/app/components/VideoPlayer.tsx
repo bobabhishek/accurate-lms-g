@@ -1332,9 +1332,9 @@ export default function VideoPlayer({
               </div>
 
               {/* Time */}
-              <span className="ml-1 sm:ml-2 truncate text-[11px] font-mono font-medium text-white/80 tabular-nums">
+              <span className="ml-1 sm:ml-2 shrink-0 whitespace-nowrap text-[10px] sm:text-[11px] font-mono font-medium text-white/80 tabular-nums">
                 {formatTime(currentTime)}
-                <span className="text-white/35 mx-1">/</span>
+                <span className="text-white/35 mx-0.5 sm:mx-1">/</span>
                 {formatTime(videoDuration)}
               </span>
             </div>

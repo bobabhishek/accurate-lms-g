@@ -137,7 +137,7 @@ export default function ReportsAndAuditsPage() {
   return (
     <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-6 sm:py-8 space-y-6 sm:space-y-8">
       <AdminPageHeader
-        eyebrow="Management console · Policies & certificates"
+        eyebrow="Admin console · Policies & certificates"
         title="Certificates, Compliance & Policy Configuration"
         description="Configure the Gate-Pass qualifying pass percentage (default 80%), authorize company certificates, and export ISO 9001 audit logs."
         notice={notice}

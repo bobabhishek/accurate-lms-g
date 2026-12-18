@@ -5,13 +5,16 @@ import { usePathname } from 'next/navigation';
 import {
   ArrowUpRight,
   BarChart3,
+  BookOpen,
   Compass,
   FileCheck2,
+  GraduationCap,
   HelpCircle,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageCircle,
+  Star,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -27,7 +30,7 @@ export type HeaderNavItem = {
   icon: React.ReactNode;
 };
 
-export const MANAGER_SUBNAV_ITEMS = [
+export const ADMIN_SUBNAV_ITEMS = [
   {
     label: 'Talent overview',
     href: '/manager',
@@ -39,6 +42,11 @@ export const MANAGER_SUBNAV_ITEMS = [
     icon: <Users className="h-3.5 w-3.5" strokeWidth={1.5} />,
   },
   {
+    label: 'Tutors & courses',
+    href: '/manager/tutors',
+    icon: <GraduationCap className="h-3.5 w-3.5" strokeWidth={1.5} />,
+  },
+  {
     label: 'Course quality',
     href: '/manager/analytics',
     icon: <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.5} />,
@@ -47,6 +55,31 @@ export const MANAGER_SUBNAV_ITEMS = [
     label: 'Policies & certs',
     href: '/manager/reports',
     icon: <FileCheck2 className="h-3.5 w-3.5" strokeWidth={1.5} />,
+  },
+] as const;
+
+export const MANAGER_SUBNAV_ITEMS = ADMIN_SUBNAV_ITEMS;
+
+export const TUTOR_SUBNAV_ITEMS = [
+  {
+    label: 'Overview',
+    href: '/tutor',
+    icon: <LayoutDashboard className="h-3.5 w-3.5" strokeWidth={1.5} />,
+  },
+  {
+    label: 'My Courses',
+    href: '/tutor/courses',
+    icon: <BookOpen className="h-3.5 w-3.5" strokeWidth={1.5} />,
+  },
+  {
+    label: 'My Students',
+    href: '/tutor/students',
+    icon: <Users className="h-3.5 w-3.5" strokeWidth={1.5} />,
+  },
+  {
+    label: 'Engagement & Ratings',
+    href: '/tutor/engagement',
+    icon: <Star className="h-3.5 w-3.5" strokeWidth={1.5} />,
   },
 ] as const;
 
@@ -89,11 +122,20 @@ export default function AppHeader({
             icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.5} />,
           },
         ]
-      : effectiveRole === 'manager'
+      : effectiveRole === 'tutor'
       ? [
           {
-            id: 'executive-console',
-            label: 'Dashboard',
+            id: 'tutor-console',
+            label: 'Tutor Dashboard',
+            href: '/tutor',
+            icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.5} />,
+          },
+        ]
+      : effectiveRole === 'admin'
+      ? [
+          {
+            id: 'admin-console',
+            label: 'Admin Dashboard',
             href: '/manager',
             icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.5} />,
           },
@@ -123,8 +165,10 @@ export default function AppHeader({
     switch (id) {
       case 'my-learning':
         return normPath === '/dashboard';
-      case 'executive-console':
-        return normPath === '/manager' || normPath.startsWith('/manager/');
+      case 'tutor-console':
+        return normPath === '/tutor' || normPath.startsWith('/tutor/');
+      case 'admin-console':
+        return normPath === '/manager' || normPath.startsWith('/manager/') || normPath === '/admin' || normPath.startsWith('/admin/');
       case 'catalog':
         return normPath === '/courses' || normPath.startsWith('/courses/');
       case 'community':
@@ -160,11 +204,23 @@ export default function AppHeader({
         onClick: () => handleNavClick(item.href),
       })),
     },
-    ...(effectiveRole === 'manager'
+    ...(effectiveRole === 'tutor'
       ? [
           {
-            heading: 'Management console',
-            items: MANAGER_SUBNAV_ITEMS.map((item) => ({
+            heading: 'Tutor console',
+            items: TUTOR_SUBNAV_ITEMS.map((item) => ({
+              label: item.label,
+              href: item.href,
+              icon: item.icon,
+              active: normPath === item.href,
+            })),
+          },
+        ]
+      : effectiveRole === 'admin'
+      ? [
+          {
+            heading: 'Admin console',
+            items: ADMIN_SUBNAV_ITEMS.map((item) => ({
               label: item.label,
               href: item.href,
               icon: item.icon,
@@ -251,7 +307,7 @@ export default function AppHeader({
                 <button
                   type="button"
                   onClick={logout}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors ${
                     isDark
                       ? 'border-white/15 bg-white/5 text-white/75 hover:border-[#C81E2B] hover:bg-[#C81E2B]/20 hover:text-white'
                       : 'border-slate-200/90 bg-white text-[#4E5563] hover:border-rose-200 hover:bg-rose-50 hover:text-[#C81E2B]'
@@ -290,7 +346,7 @@ export default function AppHeader({
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors lg:hidden ${
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition-colors lg:hidden ${
                 isDark
                   ? 'border-white/15 bg-white/5 text-white hover:bg-white/10'
                   : 'border-slate-200/90 bg-white text-[#14161A] hover:bg-[#F5F6F8]'

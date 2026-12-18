@@ -45,7 +45,7 @@ function formatHours(minutes: number): string {
 export default function ExecutiveOverviewPage() {
   const { role, user } = useAuth();
   const showCourseWhitelist = canManageCourseWhitelist(role, user?.communityRole);
-  const { students, policies, recordExport } = useManagerStore();
+  const { students, policies, courseRatings, recordExport } = useManagerStore();
   const [selectedBatch, setSelectedBatch] = useState<string>('all');
   const [candidateFilter, setCandidateFilter] = useState<CandidateFilter>('all');
   const [candidateLimit, setCandidateLimit] = useState<CandidateLimit>('top5');
@@ -55,7 +55,7 @@ export default function ExecutiveOverviewPage() {
     'Accurate Academy: Client Project Staffing & Certification Update',
   );
   const [emailBody, setEmailBody] = useState(
-    'Hi team,\n\nYou have been shortlisted based on your Unit 1 GD&T accuracy and training consistency. Please confirm your availability for upcoming client project deployment.\n\nRegards,\nAccurate Academy Management',
+    'Hi team,\n\nYou have been shortlisted based on your Unit 1 GD&T accuracy and training consistency. Please confirm your availability for upcoming client project deployment.\n\nRegards,\nAccurate Academy Admin',
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [, setRatingRefreshTick] = useState(0);
@@ -103,8 +103,8 @@ export default function ExecutiveOverviewPage() {
   );
 
   const qualitySummary = useMemo(
-    () => getLiveCourseQualitySummary(activeCourse, scopedStudents),
-    [activeCourse, scopedStudents],
+    () => getLiveCourseQualitySummary(activeCourse, scopedStudents, courseRatings[activeCourse.id]),
+    [activeCourse, scopedStudents, courseRatings],
   );
 
   const execMetrics = useMemo(() => {
@@ -259,10 +259,13 @@ export default function ExecutiveOverviewPage() {
       <section className="rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.015em] text-[#14161A]">
+            <span className="font-mono text-xs font-medium text-[#C81E2B]">
+              Admin console · Talent overview
+            </span>
+            <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-[-0.015em] text-[#14161A] leading-tight">
               Executive <span className="text-[#C81E2B]">staffing</span> &amp; cohort readiness
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#4E5563] tabular-nums">
+            <p className="mt-1.5 text-sm text-[#4E5563] tabular-nums leading-relaxed">
               {execMetrics.certifiedCount + execMetrics.pipeline1to2Count} engineers project-ready ·{' '}
               {execMetrics.certifiedCount} certified · {execMetrics.pipeline1to2Count} in final pipeline
             </p>

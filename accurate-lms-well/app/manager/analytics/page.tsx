@@ -62,7 +62,7 @@ const COMPETENCY_CLUSTERS: CompetencyCluster[] = [
 ];
 
 export default function CourseAnalyticsPage() {
-  const { students, policies, recordExport } = useManagerStore();
+  const { students, policies, courseRatings, chapterRatings, recordExport } = useManagerStore();
   const [notice, setNotice] = useState<string | null>(null);
   const [, setRatingRefreshTick] = useState(0);
 
@@ -78,8 +78,8 @@ export default function CourseAnalyticsPage() {
 
   const activeCourse = courses[0];
   const qualitySummary = useMemo(
-    () => getLiveCourseQualitySummary(activeCourse, students),
-    [activeCourse, students],
+    () => getLiveCourseQualitySummary(activeCourse, students, courseRatings[activeCourse.id]),
+    [activeCourse, students, courseRatings],
   );
   const releasedChapters = activeCourse.lessons.filter((l) => l.state !== 'locked');
   const totalQuestions = unit1Quizzes.reduce((sum, ch) => sum + ch.questions.length, 0);
@@ -108,6 +108,7 @@ export default function CourseAnalyticsPage() {
       const passedCount = scores.filter((sc) => sc >= policies.passPercentage).length;
       const passRate = scores.length > 0 ? Math.round((passedCount / scores.length) * 100) : null;
 
+      const chRating = chapterRatings[activeCourse.id]?.[chNum];
       return {
         chNum,
         no: lesson.no,
@@ -118,8 +119,8 @@ export default function CourseAnalyticsPage() {
         locked: lesson.state === 'locked',
         hasVideo: Boolean(lesson.videoUrl),
         viewsEst: lesson.state === 'locked' ? 0 : Math.max(completedCount * 8 + 12, 18),
-        avgRating: lesson.ratingSummary?.averageRating ?? null,
-        totalRatings: lesson.ratingSummary?.totalRatings ?? 0,
+        avgRating: chRating?.averageRating ?? lesson.ratingSummary?.averageRating ?? null,
+        totalRatings: chRating?.totalRatings ?? lesson.ratingSummary?.totalRatings ?? 0,
         completedCount,
         completionPct,
         dropOffCount,
@@ -206,7 +207,7 @@ export default function CourseAnalyticsPage() {
   return (
     <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-6 sm:py-8 space-y-6 sm:space-y-8">
       <AdminPageHeader
-        eyebrow="Management console · Course quality"
+        eyebrow="Admin console · Course quality"
         title="Course Quality Matrix & Assessment Health"
         description="Track total lesson views, completions vs paused drop-offs, live 5-star learner feedback, and ASME Y14.5 chapter pass rates."
         notice={notice}

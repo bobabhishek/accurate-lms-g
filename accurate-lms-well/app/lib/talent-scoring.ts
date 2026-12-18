@@ -1,5 +1,4 @@
-import type { CourseDetail, CourseRatingSummary, ProjectedCertWindow, Student } from './data';
-import { aggregateCourseRatingsFromStorage } from './learner-progress';
+import { computeRatingSummary, type CourseDetail, type CourseRatingSummary, type ProjectedCertWindow, type Student } from './data';
 import { unit1Quizzes } from './unit1-quizzes';
 
 export type CandidateFilter = 'all' | 'certified' | '1-2_weeks' | 'attention';
@@ -223,8 +222,12 @@ export function generateTalentRecommendations(
 export function getLiveCourseQualitySummary(
   course: CourseDetail,
   cohortStudents: Student[],
+  sharedRatingSummary?: CourseRatingSummary,
 ): LiveCourseQualitySummary {
-  const ratingSummary = aggregateCourseRatingsFromStorage(course.id);
+  const ratingSummary =
+    sharedRatingSummary ??
+    course.ratingSummary ??
+    computeRatingSummary({ 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 });
   const completedCount = cohortStudents.filter(
     (s) =>
       s.certificateStatus === 'issued' ||

@@ -87,7 +87,7 @@ function LessonWorkspaceInner({
 
   const { role } = useAuth();
   const [paidAccess, setPaidAccess] = useState<boolean | null>(null);
-  const isManager = role === 'manager';
+  const isManager = role === 'admin';
   const { getBackTarget } = useNavigationHistory();
   const {
     passPercentage,

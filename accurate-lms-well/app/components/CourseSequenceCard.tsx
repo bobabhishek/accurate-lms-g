@@ -167,7 +167,7 @@ export default function CourseSequenceCard({
           const gateExam = getGateExamById(section.gateId);
           const gateCleared = gateExam ? isGatePassed('gdt-fundamentals', gateExam.id) : false;
           const gateUnlocked =
-            role === 'manager' ||
+            role === 'admin' || role === 'tutor' ||
             (gateExam
               ? isChapterCompleted('gdt-fundamentals', gateExam.afterChapter) ||
                 isChapterUnlocked('gdt-fundamentals', gateExam.afterChapter, role)
@@ -257,7 +257,7 @@ export default function CourseSequenceCard({
                       const videoDone = isChapterCompleted('gdt-fundamentals', chNum);
                       const chWatch = getChapterProgress('gdt-fundamentals', chNum);
                       const canMarkComplete =
-                        role === 'manager' ||
+                        role === 'admin' || role === 'tutor' ||
                         videoDone ||
                         chWatch.watchPct >= 100 ||
                         (chWatch.duration > 0 && chWatch.maxWatchedTime >= chWatch.duration - 0.5);
