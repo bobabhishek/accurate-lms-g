@@ -8,6 +8,7 @@ export type PublicAccountUser = {
   email: string;
   username: string;
   role: AccountRole;
+  communityRole?: 'learner' | 'manager' | 'admin';
   title: string;
   avatar: string;
   studentId?: string;

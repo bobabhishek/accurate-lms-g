@@ -104,7 +104,8 @@ function LessonWorkspaceInner({
   const reduceMotion = useReducedMotion();
 
   const { role } = useAuth();
-  const isManager = role === 'admin' || role === 'tutor';
+  const [paidAccess, setPaidAccess] = useState<boolean | null>(null);
+  const isManager = role === 'admin';
   const { getBackTarget } = useNavigationHistory();
   const {
     passPercentage,
@@ -120,6 +121,14 @@ function LessonWorkspaceInner({
   } = useLearnerProgress();
 
   const chapterNum = Number(lesson.no);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/courses/access?courseId=gdt-fundamentals', { cache: 'no-store' })
+      .then((res) => res.ok ? res.json() : null)
+      .then((data) => { if (active) setPaidAccess(data?.videoAccess?.[lesson.no] ?? false); })
+      .catch(() => { if (active) setPaidAccess(false); });
+    return () => { active = false; };
+  }, [lesson.no]);
   const quizData = getUnit1Chapter(chapterNum);
   const { progress } = useUnit1QuizProgress();
   const quizSummary = getChapterScoreSummary(quizData, progress[chapterNum], passPercentage);
@@ -127,7 +136,7 @@ function LessonWorkspaceInner({
   const chapterWatch = getChapterProgress('gdt-fundamentals', chapterNum);
   const isWatched = isChapterCompleted('gdt-fundamentals', chapterNum);
   const restrictSeek = !isManager && !isWatched;
-  const currentUnlocked = isChapterUnlocked('gdt-fundamentals', chapterNum, role);
+  const currentUnlocked = paidAccess === true;
   const nextChapterNum = chapterNum + 1;
   const gateAfterCurrent = getGateExamAfterChapter(chapterNum);
   const gatePassed = gateAfterCurrent

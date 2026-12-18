@@ -2,6 +2,8 @@ import https from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSessionUser } from '../../lib/lms-auth';
+import { catalogCourses } from '../../lib/data';
+import { canAccess } from '../../lib/courses-access';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -255,6 +257,19 @@ async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
     return new NextResponse('Forbidden: Only trusted Accurate LMS Azure Blob Storage URLs are supported', {
       status: 403,
     });
+  }
+
+  const resource = catalogCourses.flatMap((course) => course.lessons.map((lesson) => ({ course, lesson })))
+    .find(({ lesson }) => [lesson.videoUrl, ...Object.values(lesson.videoUrls ?? {})].some((source) => source && new URL(source).href === targetUrl.href));
+  if (!resource) return new NextResponse('Forbidden: Unknown course video.', { status: 403 });
+  const courseUser: Parameters<typeof canAccess>[0] = {
+    userId: sessionUser.studentId ?? sessionUser.id,
+    role: sessionUser.role === 'admin' ? 'manager' : 'learner',
+    isAdmin: sessionUser.role === 'admin',
+  };
+  const isAssignedTutor = sessionUser.role === 'tutor' && sessionUser.assignedCourseIds?.includes(resource.course.id);
+  if (!isAssignedTutor && !await canAccess(courseUser, resource.course, resource.lesson)) {
+    return new NextResponse('Course purchase or approved exemption required.', { status: 403 });
   }
 
   // Forward Range & caching headers from the client

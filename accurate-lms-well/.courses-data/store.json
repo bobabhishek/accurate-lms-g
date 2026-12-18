@@ -1,0 +1,55 @@
+{
+  "purchases": [
+    {
+      "id": "purchase-mxssqwl2-oowokxj",
+      "userId": "reg-1797581146692",
+      "planId": "gdt-fundamentals",
+      "courseIds": [
+        "gdt-fundamentals"
+      ],
+      "amount": 4999,
+      "currency": "INR",
+      "status": "completed",
+      "createdAt": "2026-12-18T09:39:24.662Z"
+    },
+    {
+      "id": "purchase-mxsv3hxv-xfq1qhr",
+      "userId": "arjun-mehta",
+      "planId": "gdt-fundamentals",
+      "courseIds": [
+        "gdt-fundamentals"
+      ],
+      "amount": 4999,
+      "currency": "INR",
+      "status": "completed",
+      "createdAt": "2026-12-18T10:45:11.443Z"
+    }
+  ],
+  "exemptions": [
+    {
+      "id": "exemption-mxsw0bkx-5ut6n83",
+      "userId": "reg-1797592199466",
+      "courseId": "gdt-fundamentals",
+      "name": "test3",
+      "reason": "i  dont have money",
+      "status": "pending",
+      "createdAt": "2026-12-18T11:10:42.849Z",
+      "updatedAt": "2026-12-18T11:10:42.849Z"
+    }
+  ],
+  "whitelist": [],
+  "users": [
+    {
+      "userId": "rajesh-kapoor",
+      "email": "rajesh.kapoor@accurategauging.com"
+    },
+    {
+      "userId": "arjun-mehta",
+      "email": "arjun.mehta@accurategauging.com"
+    },
+    {
+      "userId": "reg-1797592199466",
+      "email": "test3@accurategauging.com"
+    }
+  ]
+}
