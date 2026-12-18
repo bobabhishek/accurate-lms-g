@@ -547,7 +547,7 @@ export const trainingBatches: TrainingBatch[] = [
     mode: 'Hybrid',
     centre: 'Pune Chinchwad Metrology Lab',
     capacity: 20,
-    leadInstructor: 'Bhakti Deshmukh',
+    leadInstructor: 'Asha Deshmukh',
     status: 'active',
   },
   {
@@ -840,7 +840,7 @@ export const initialAuditLogs: AuditLogEntry[] = [
     timestamp: '2026-12-08 14:20 IST',
     code: 'PRACTICAL_VERIFIED',
     category: 'assessments',
-    actor: 'Bhakti Deshmukh',
+    actor: 'Asha Deshmukh',
     target: 'Pooja Kale · BATCH-2026-Q4',
     details: 'Signed off practical drawing inspection rubric (86% theory avg). Eligible for certificate approval.',
     outcome: 'verified',

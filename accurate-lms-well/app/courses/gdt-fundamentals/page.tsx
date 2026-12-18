@@ -34,7 +34,12 @@ export default function GdtFundamentalsPage() {
   const { role, isHydrated } = useAuth();
   const isAuthenticated = isHydrated && Boolean(role);
   const dashboardHref = role ? getDashboardPath(role) : '/login';
-  const dashboardLabel = role === 'manager' ? 'Dashboard' : 'My learning';
+  const dashboardLabel =
+    role === 'admin'
+      ? 'Admin Dashboard'
+      : role === 'tutor'
+      ? 'Tutor Dashboard'
+      : 'My learning';
   const [loginOpen, setLoginOpen] = useState(false);
 
   // All 3 Udemy sections start expanded so visitors immediately see the structured curriculum
@@ -275,7 +280,7 @@ export default function GdtFundamentalsPage() {
                   const gateAccessible =
                     isAuthenticated &&
                     gateExam &&
-                    (role === 'manager' ||
+                    (role === 'admin' || role === 'tutor' ||
                       isChapterCompleted('gdt-fundamentals', gateExam.afterChapter) ||
                       isChapterUnlocked('gdt-fundamentals', gateExam.afterChapter, role));
 
@@ -543,8 +548,10 @@ export default function GdtFundamentalsPage() {
                   >
                     {role === 'learner'
                       ? 'View all on dashboard'
-                      : role === 'manager'
-                      ? 'Open executive console'
+                      : role === 'admin'
+                      ? 'Open admin console'
+                      : role === 'tutor'
+                      ? 'Open tutor console'
                       : 'Browse all tracks'}
                   </Link>
                 </div>

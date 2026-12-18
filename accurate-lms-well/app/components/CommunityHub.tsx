@@ -306,7 +306,7 @@ function CommunityHubInner({ postId }: { postId?: string }) {
   const viewedPostRef = useRef<string | null>(null);
 
   const communityRole: CommunityRole =
-    user?.communityRole ?? (role === 'manager' ? 'manager' : 'learner');
+    user?.communityRole ?? (role === 'admin' ? 'admin' : 'learner');
   const isAdmin = communityRole === 'admin';
   const isModerator = communityRole === 'manager' || communityRole === 'admin';
   const currentUserId = user?.id ?? '';
@@ -823,7 +823,7 @@ function CommunityHubInner({ postId }: { postId?: string }) {
       <main
         className={`mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-8 sm:py-7 lg:flex lg:min-h-0 lg:flex-col lg:px-10 ${
           !postId
-            ? role === 'manager'
+            ? role === 'admin'
               ? 'lg:h-[calc(100dvh-178px)]'
               : 'lg:h-[calc(100dvh-132px)]'
             : ''

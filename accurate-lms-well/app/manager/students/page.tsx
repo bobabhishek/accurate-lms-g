@@ -41,6 +41,7 @@ function StudentProgressWorkspace() {
   const searchParams = useSearchParams();
   const {
     students,
+    tutorNotes,
     policies,
     enrollStudent,
     verifyPractical,
@@ -205,7 +206,7 @@ function StudentProgressWorkspace() {
     setNotice(`Exported individual chapter transcript for ${s.name}.`);
   };
 
-  const handleEnrollSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleEnrollSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!formName.trim() || !formEmail.trim() || !formRole.trim()) {
       setFormError('Please fill in full name, email, and role.');
@@ -215,12 +216,16 @@ function StudentProgressWorkspace() {
       setFormError('Please enter a valid email address.');
       return;
     }
-    const created = enrollStudent({
+    const created = await enrollStudent({
       name: formName,
       email: formEmail,
       role: formRole,
       batchId: formBatch,
     });
+    if (!created) {
+      setFormError('Failed to enroll student. Please try again.');
+      return;
+    }
     setFormName('');
     setFormEmail('');
     setFormRole('');
@@ -266,7 +271,7 @@ function StudentProgressWorkspace() {
   return (
     <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 py-6 sm:py-8 space-y-6">
       <AdminPageHeader
-        eyebrow="Management console · Cohort roster"
+        eyebrow="Admin console · Cohort roster"
         title="Learner Cohort & Chapter Mastery"
         description="Track chapter-by-chapter completion, consistency cadence, completion pace, and first-attempt accuracy across self-registered and batch-assigned learners."
         notice={notice}
@@ -301,7 +306,7 @@ function StudentProgressWorkspace() {
       <div className="rounded-xl border border-slate-200/90 bg-white p-4 space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Segmented Filter Tabs */}
-          <div className="flex max-w-full overflow-x-auto no-scrollbar gap-1 rounded-lg border border-slate-200/80 bg-[#F5F6F8] p-1 w-fit">
+          <div className="flex w-full sm:w-fit max-w-full overflow-x-auto no-scrollbar gap-1 rounded-lg border border-slate-200/80 bg-[#F5F6F8] p-1">
             {(
               [
                 ['all', `All (${tabCounts.all})`],
@@ -314,7 +319,7 @@ function StudentProgressWorkspace() {
                 key={id}
                 type="button"
                 onClick={() => setFilterTab(id)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors tabular-nums ${
+                className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition-colors tabular-nums ${
                   filterTab === id
                     ? 'bg-white text-[#14161A] shadow-sm'
                     : 'text-[#4E5563] hover:text-[#14161A]'
@@ -905,6 +910,37 @@ function StudentProgressWorkspace() {
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Tutor Support Notes (Admin & Tutor only) */}
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Tutor Support Notes</h3>
+                {(() => {
+                  const notes = tutorNotes.filter((n) => n.studentId === selectedStudent.id);
+                  if (notes.length === 0) {
+                    return (
+                      <p className="mt-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3.5 py-3 text-xs text-slate-500">
+                        No tutor support notes recorded for this student yet.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="mt-2.5 space-y-2">
+                      {notes.map((n) => (
+                        <div
+                          key={n.id}
+                          className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                            <span className="font-semibold text-slate-800">{n.author}</span>
+                            <span>{n.createdAt}</span>
+                          </div>
+                          <p className="mt-1 text-slate-700 leading-relaxed">{n.note}</p>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Activity Timeline */}

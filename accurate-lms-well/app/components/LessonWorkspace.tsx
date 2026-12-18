@@ -86,7 +86,7 @@ function LessonWorkspaceInner({
   const reduceMotion = useReducedMotion();
 
   const { role } = useAuth();
-  const isManager = role === 'manager';
+  const isManager = role === 'admin' || role === 'tutor';
   const { getBackTarget } = useNavigationHistory();
   const {
     passPercentage,

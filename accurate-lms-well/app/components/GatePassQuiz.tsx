@@ -39,17 +39,20 @@ export default function GatePassQuiz({
 }) {
   const {
     passPercentage,
+    maxQuizAttempts,
     getGateAttempt,
-    recordGateAttempt,
+    submitGateExam,
     retryGateAttempt,
     isGatePassed,
   } = useLearnerProgress();
 
   const attempt = getGateAttempt(exam.id);
   const alreadyPassed = isGatePassed('gdt-fundamentals', exam.id);
+  const attemptsExhausted = !alreadyPassed && attempt.attemptsCount >= maxQuizAttempts;
 
   const [selected, setSelected] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [gateError, setGateError] = useState<string | null>(null);
 
   const topRef = useRef<HTMLDivElement>(null);
   const questionRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -72,21 +75,31 @@ export default function GatePassQuiz({
     setSelected((prev) => ({ ...prev, [qId]: optionIndex }));
   };
 
-  const handleSubmitExam = () => {
+  const handleSubmitExam = async () => {
     if (summary.answeredCount < summary.total || submitted) return;
+    setGateError(null);
+    const res = await submitGateExam(exam.id, selected);
+    if (!res.ok) {
+      setGateError(res.error || 'Unable to submit gate exam.');
+      return;
+    }
     const graded = getGateScoreSummary(questions, selected, true, passPercentage);
     setSubmitted(true);
-    recordGateAttempt(exam.id, graded.pct, passPercentage);
     if (graded.passed) {
       onPassed?.();
     }
     topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handleRetryExam = () => {
+  const handleRetryExam = async () => {
+    setGateError(null);
+    const res = await retryGateAttempt(exam.id);
+    if (!res.ok) {
+      setGateError(res.error || 'Maximum quiz attempts reached.');
+      return;
+    }
     setSelected({});
     setSubmitted(false);
-    retryGateAttempt(exam.id);
     topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -360,18 +373,29 @@ export default function GatePassQuiz({
         })}
       </div>
 
+      {gateError && (
+        <div
+          role="alert"
+          className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-[#C81E2B]"
+        >
+          {gateError}
+        </div>
+      )}
+
       {/* Bottom Submit / Navigation Bar */}
       <div className="mt-6 border-t border-slate-200 pt-5 flex flex-wrap items-center justify-between gap-3">
         {!submitted ? (
           <>
             <span className="text-xs text-[#6B7280] tabular-nums">
-              {summary.answeredCount < summary.total
+              {attemptsExhausted
+                ? `Maximum ${maxQuizAttempts} attempts reached. Contact an Admin to reset attempts.`
+                : summary.answeredCount < summary.total
                 ? `Answer all ${summary.total} questions to submit (${summary.total - summary.answeredCount} remaining)`
                 : `All ${summary.total} questions answered`}
             </span>
             <button
               type="button"
-              disabled={summary.answeredCount < summary.total}
+              disabled={summary.answeredCount < summary.total || attemptsExhausted}
               onClick={handleSubmitExam}
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#C81E2B] px-5 text-xs font-medium text-white disabled:opacity-40 transition-colors hover:bg-[#A81824]"
             >
@@ -383,11 +407,16 @@ export default function GatePassQuiz({
           <>
             <button
               type="button"
+              disabled={attemptsExhausted}
               onClick={handleRetryExam}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-xs font-medium text-[#14161A] transition-colors hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-xs font-medium text-[#14161A] disabled:opacity-40 transition-colors hover:bg-slate-50"
             >
               <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} />
-              <span>Retake with reshuffled questions</span>
+              <span>
+                {attemptsExhausted
+                  ? `Limit reached (${maxQuizAttempts} max)`
+                  : 'Retake with reshuffled questions'}
+              </span>
             </button>
 
             <div className="flex flex-wrap items-center gap-2">

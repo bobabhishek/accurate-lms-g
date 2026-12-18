@@ -23,9 +23,9 @@ import {
   courses,
   demoLearner,
   studentFeaturedTracks,
-  students,
 } from '../lib/data';
 import { useLearnerProgress } from '../lib/learner-progress';
+import { useLmsStore } from '../lib/lms-store';
 import {
   UNIT1_GATE_EXAMS,
   getGateExamAfterChapter,
@@ -50,8 +50,14 @@ function ProgressBar({ value, className = '' }: { value: number; className?: str
 
 export default function LearnerDashboard() {
   const { user, role } = useAuth();
-  const matchedStudent = user?.studentId
-    ? students.find((s) => s.id === user.studentId)
+  const { students: liveStudents } = useLmsStore();
+  const matchedStudent = user
+    ? liveStudents.find(
+        (s) =>
+          s.id === user.studentId ||
+          s.id === user.id ||
+          s.email.toLowerCase() === user.email.toLowerCase(),
+      )
     : undefined;
   const student = matchedStudent ?? (user
     ? {
@@ -131,8 +137,11 @@ export default function LearnerDashboard() {
         {/* Learner Header + Standing Card */}
         <section className="rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <h1 className="text-2xl sm:text-[28px] font-semibold tracking-[-0.015em] text-[#14161A]">
+            <div className="min-w-0">
+              <span className="font-mono text-xs font-medium text-[#C81E2B]">
+                Learner portal · My learning
+              </span>
+              <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-[-0.015em] text-[#14161A] leading-tight">
                 Welcome back, {student.name}
               </h1>
             </div>
@@ -192,7 +201,7 @@ export default function LearnerDashboard() {
           ].map((stat) => (
             <article
               key={stat.label}
-              className="rounded-xl border border-slate-200/90 bg-white p-5 flex flex-col justify-between gap-3"
+              className="min-h-[112px] rounded-xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col justify-between gap-3"
             >
               <header className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-[#687080]">{stat.label}</span>
@@ -200,7 +209,7 @@ export default function LearnerDashboard() {
               </header>
               <div>
                 <p
-                  className={`text-[28px] font-semibold tracking-[-0.01em] leading-none tabular-nums ${
+                  className={`text-2xl sm:text-[28px] font-semibold tracking-[-0.01em] leading-none tabular-nums ${
                     stat.tone === 'emerald'
                       ? 'text-[#16A34A]'
                       : stat.tone === 'crimson'

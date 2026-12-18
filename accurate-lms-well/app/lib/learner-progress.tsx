@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useAuth, type Role } from './auth-context';
@@ -13,57 +14,31 @@ import {
   computeRatingSummary,
   defaultPolicySettings,
   getCourse,
-  students,
   type CourseRatingSummary,
-  type StarDistribution,
   type VideoLanguage,
 } from './data';
-import { getGateExamAfterChapter, getGateExamById } from './unit1-quizzes';
+import { useLmsStore } from './lms-store';
+import type {
+  ChapterWatchProgress,
+  GateAttemptRecord,
+  LessonRatingRecord,
+  LessonRatingValue,
+  ServerLearnerProgressRecord,
+} from './lms-types';
+import { getGateExamAfterChapter, getGateExamById } from './unit1-quizzes-data';
 
-export type ChapterWatchProgress = {
-  maxWatchedTime: number;
-  duration: number;
-  watchPct: number;
-  videoCompleted: boolean;
-  explicitlyUnmarked?: boolean;
-  updatedAt: string;
-};
-
-export type GateAttemptRecord = {
-  attemptsCount: number;
-  attemptSeed: number;
-  firstAttemptScore: number | null;
-  bestScore: number;
-  lastScore: number | null;
-  passed: boolean;
-  passedOnFirstTry: boolean;
-  pointsAwarded: number;
-};
-
-export type LessonRatingValue = 1 | 2 | 3 | 4 | 5;
-
-export type LessonRatingRecord = {
-  stars: LessonRatingValue;
-  comment?: string;
-  submittedAt: string;
-  updatedAt: string;
-};
-
-export type CourseProgressRecord = {
-  chapters: Record<number, ChapterWatchProgress>;
-};
-
-type PersistedLearnerProgress = {
-  preferredLanguage: VideoLanguage;
-  courses: Record<string, CourseProgressRecord>;
-  optionalQuizPoints: Record<number, number>;
-  gateAttempts: Record<string, GateAttemptRecord>;
-  lessonRatings: Record<string, Record<number, LessonRatingRecord>>;
+export type {
+  ChapterWatchProgress,
+  GateAttemptRecord,
+  LessonRatingRecord,
+  LessonRatingValue,
 };
 
 type LearnerProgressContextValue = {
   isHydrated: boolean;
   passPercentage: number;
+  maxQuizAttempts: number;
+  sequentialUnlock: boolean;
   preferredLanguage: VideoLanguage;
   setPreferredLanguage: (lang: VideoLanguage) => void;
   getChapterProgress: (courseId: string, chapterNo: number) => ChapterWatchProgress;
@@ -81,7 +56,11 @@ type LearnerProgressContextValue = {
   recordOptionalQuizResult: (chapterNo: number, passed: boolean, allChecked: boolean) => void;
   getGateAttempt: (gateId: string) => GateAttemptRecord;
   recordGateAttempt: (gateId: string, scorePct: number, thresholdPct: number) => void;
-  retryGateAttempt: (gateId: string) => void;
+  submitGateExam: (
+    gateId: string,
+    selected: Record<string, number>,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  retryGateAttempt: (gateId: string) => Promise<{ ok: boolean; error?: string }>;
   isGatePassed: (courseId: string, gateId: string) => boolean;
   submitLessonRating: (
     courseId: string,
@@ -93,9 +72,6 @@ type LearnerProgressContextValue = {
   aggregateCourseRatings: (courseId: string) => CourseRatingSummary;
   totalLeaderboardPoints: number;
 };
-
-const STORAGE_PREFIX = 'acqe_learner_progress_v1_';
-const MANAGER_STATE_KEY = 'acqe_manager_state_v2';
 
 const DEFAULT_CHAPTER_PROGRESS: ChapterWatchProgress = {
   maxWatchedTime: 0,
@@ -116,17 +92,11 @@ const DEFAULT_GATE_ATTEMPT: GateAttemptRecord = {
   pointsAwarded: 0,
 };
 
-const EMPTY_STATE: PersistedLearnerProgress = {
-  preferredLanguage: 'en',
-  courses: {},
-  optionalQuizPoints: {},
-  gateAttempts: {},
-  lessonRatings: {},
-};
-
 const LearnerProgressContext = createContext<LearnerProgressContextValue>({
   isHydrated: false,
   passPercentage: defaultPolicySettings.passPercentage,
+  maxQuizAttempts: defaultPolicySettings.maxQuizAttempts,
+  sequentialUnlock: defaultPolicySettings.sequentialUnlock,
   preferredLanguage: 'en',
   setPreferredLanguage: () => {},
   getChapterProgress: () => DEFAULT_CHAPTER_PROGRESS,
@@ -138,7 +108,8 @@ const LearnerProgressContext = createContext<LearnerProgressContextValue>({
   recordOptionalQuizResult: () => {},
   getGateAttempt: () => DEFAULT_GATE_ATTEMPT,
   recordGateAttempt: () => {},
-  retryGateAttempt: () => {},
+  submitGateExam: async () => ({ ok: false }),
+  retryGateAttempt: async () => ({ ok: false }),
   isGatePassed: () => false,
   submitLessonRating: () => {},
   getLessonRating: () => null,
@@ -147,148 +118,49 @@ const LearnerProgressContext = createContext<LearnerProgressContextValue>({
   totalLeaderboardPoints: 0,
 });
 
-export function aggregateCourseRatingsFromStorage(courseId: string): CourseRatingSummary {
-  const base = getCourse(courseId)?.ratingSummary?.starDistribution;
-  const dist: StarDistribution = {
-    5: base?.[5] ?? 0,
-    4: base?.[4] ?? 0,
-    3: base?.[3] ?? 0,
-    2: base?.[2] ?? 0,
-    1: base?.[1] ?? 0,
-  };
-
-  if (typeof window !== 'undefined') {
-    try {
-      for (let i = 0; i < window.localStorage.length; i++) {
-        const key = window.localStorage.key(i);
-        if (!key || !key.startsWith(STORAGE_PREFIX)) continue;
-        const raw = window.localStorage.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw) as Partial<PersistedLearnerProgress>;
-        const courseRatings = parsed?.lessonRatings?.[courseId];
-        if (!courseRatings || typeof courseRatings !== 'object') continue;
-        for (const rec of Object.values(courseRatings)) {
-          if (rec && rec.stars >= 1 && rec.stars <= 5) {
-            dist[rec.stars as LessonRatingValue] += 1;
-          }
-        }
-      }
-    } catch {
-      // Ignore storage read errors
-    }
-  }
-
-  return computeRatingSummary(dist);
-}
-
-function readConfiguredPassPercentage(): number {
-  if (typeof window === 'undefined') return defaultPolicySettings.passPercentage;
-  try {
-    const raw = window.localStorage.getItem(MANAGER_STATE_KEY);
-    if (!raw) return defaultPolicySettings.passPercentage;
-    const parsed = JSON.parse(raw) as { policies?: { passPercentage?: number } };
-    const pct = parsed?.policies?.passPercentage;
-    if (typeof pct === 'number' && pct >= 50 && pct <= 100) {
-      return pct;
-    }
-  } catch {
-    // Ignore malformed manager state
-  }
-  return defaultPolicySettings.passPercentage;
-}
-
 export function LearnerProgressProvider({ children }: { children: React.ReactNode }) {
   const { user, isHydrated: authHydrated } = useAuth();
-  const [state, setState] = useState<PersistedLearnerProgress>(EMPTY_STATE);
-  const [passPercentage, setPassPercentage] = useState<number>(
-    defaultPolicySettings.passPercentage,
-  );
-  const [isHydrated, setIsHydrated] = useState(false);
+  const {
+    isHydrated: storeHydrated,
+    students,
+    policies,
+    learnerProgress,
+    courseRatings,
+    postProgress,
+  } = useLmsStore();
 
-  const storageKey = user?.id ? `${STORAGE_PREFIX}${user.id}` : `${STORAGE_PREFIX}guest`;
-
-  useEffect(() => {
-    const syncPolicy = () => {
-      setPassPercentage(readConfiguredPassPercentage());
-    };
-    syncPolicy();
-    window.addEventListener('storage', syncPolicy);
-    window.addEventListener('focus', syncPolicy);
-    window.addEventListener('acqe-policy-updated', syncPolicy);
-    return () => {
-      window.removeEventListener('storage', syncPolicy);
-      window.removeEventListener('focus', syncPolicy);
-      window.removeEventListener('acqe-policy-updated', syncPolicy);
-    };
-  }, []);
+  const [optimistic, setOptimistic] = useState<ServerLearnerProgressRecord>(learnerProgress);
+  const lastVideoSyncRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
-    if (!authHydrated) return;
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<PersistedLearnerProgress>;
-        setState({
-          preferredLanguage:
-            parsed.preferredLanguage === 'kn' || parsed.preferredLanguage === 'mr'
-              ? parsed.preferredLanguage
-              : 'en',
-          courses: parsed.courses && typeof parsed.courses === 'object' ? parsed.courses : {},
-          optionalQuizPoints:
-            parsed.optionalQuizPoints && typeof parsed.optionalQuizPoints === 'object'
-              ? parsed.optionalQuizPoints
-              : {},
-          gateAttempts:
-            parsed.gateAttempts && typeof parsed.gateAttempts === 'object'
-              ? parsed.gateAttempts
-              : {},
-          lessonRatings:
-            parsed.lessonRatings && typeof parsed.lessonRatings === 'object'
-              ? parsed.lessonRatings
-              : {},
-        });
-      } else {
-        setState(EMPTY_STATE);
-      }
-    } catch {
-      setState(EMPTY_STATE);
-    } finally {
-      setIsHydrated(true);
-    }
-  }, [authHydrated, storageKey]);
+    setOptimistic(learnerProgress);
+  }, [learnerProgress]);
 
-  const persist = useCallback(
-    (updater: (prev: PersistedLearnerProgress) => PersistedLearnerProgress) => {
-      setState((prev) => {
-        const next = updater(prev);
-        try {
-          window.localStorage.setItem(storageKey, JSON.stringify(next));
-        } catch {
-          // Ignore storage write errors in restricted browsing contexts.
-        }
-        return next;
-      });
-    },
-    [storageKey],
-  );
+  const studentRecord = useMemo(() => {
+    if (!user) return undefined;
+    return students.find(
+      (s) =>
+        s.id === user.studentId ||
+        s.id === user.id ||
+        s.email.toLowerCase() === user.email.toLowerCase(),
+    );
+  }, [students, user]);
 
   const setPreferredLanguage = useCallback(
     (lang: VideoLanguage) => {
-      persist((prev) => ({ ...prev, preferredLanguage: lang }));
+      setOptimistic((prev) => ({ ...prev, preferredLanguage: lang }));
+      if (user) {
+        void postProgress({ action: 'set_language', language: lang });
+      }
     },
-    [persist],
-  );
-
-  const studentRecord = useMemo(
-    () => (user?.studentId ? students.find((s) => s.id === user.studentId) : undefined),
-    [user?.studentId],
+    [postProgress, user],
   );
 
   const getChapterProgress = useCallback(
     (courseId: string, chapterNo: number): ChapterWatchProgress => {
-      return state.courses[courseId]?.chapters?.[chapterNo] ?? DEFAULT_CHAPTER_PROGRESS;
+      return optimistic.courses[courseId]?.chapters?.[chapterNo] ?? DEFAULT_CHAPTER_PROGRESS;
     },
-    [state.courses],
+    [optimistic.courses],
   );
 
   const recordVideoProgress = useCallback(
@@ -302,7 +174,8 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
       if (!isFinite(currentTime) || currentTime < 0) return;
       const safeDuration = isFinite(duration) && duration > 0 ? duration : 0;
 
-      persist((prev) => {
+      let shouldSyncServer = forceComplete;
+      setOptimistic((prev) => {
         const prevCourse = prev.courses[courseId] ?? { chapters: {} };
         const prevChapter = prevCourse.chapters[chapterNo] ?? DEFAULT_CHAPTER_PROGRESS;
         const nextMaxWatched = Math.max(prevChapter.maxWatchedTime, currentTime);
@@ -322,6 +195,17 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
           completed === prevChapter.videoCompleted
         ) {
           return prev;
+        }
+
+        const key = `${courseId}:${chapterNo}`;
+        const nowMs = Date.now();
+        if (completed && !prevChapter.videoCompleted) {
+          shouldSyncServer = true;
+        } else if (nowMs - (lastVideoSyncRef.current[key] ?? 0) >= 8000) {
+          shouldSyncServer = true;
+        }
+        if (shouldSyncServer) {
+          lastVideoSyncRef.current[key] = nowMs;
         }
 
         return {
@@ -344,18 +228,27 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
           },
         };
       });
+
+      if (user && shouldSyncServer) {
+        void postProgress({
+          action: 'video_progress',
+          courseId,
+          chapterNo,
+          currentTime,
+          duration: safeDuration,
+          forceComplete,
+        });
+      }
     },
-    [persist],
+    [postProgress, user],
   );
 
   const setChapterCompleted = useCallback(
     (courseId: string, chapterNo: number, completed: boolean) => {
-      const isManager = user?.role === 'manager';
-      const seededCompleted = Boolean(
-        studentRecord?.completedLessons?.[courseId]?.includes(chapterNo),
-      );
+      const isManager = user?.role === 'admin' || user?.role === 'tutor';
+      const seededCompleted = Boolean(studentRecord?.completedLessons?.[courseId]?.includes(chapterNo));
 
-      persist((prev) => {
+      setOptimistic((prev) => {
         const prevCourse = prev.courses[courseId] ?? { chapters: {} };
         const prevChapter = prevCourse.chapters[chapterNo] ?? DEFAULT_CHAPTER_PROGRESS;
         const trulyWatched100 =
@@ -369,11 +262,6 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
         }
 
         const effectiveDuration = prevChapter.duration || 1;
-        const nextMaxWatched = completed
-          ? Math.max(prevChapter.maxWatchedTime, effectiveDuration)
-          : prevChapter.maxWatchedTime;
-        const nextPct = completed ? 100 : prevChapter.watchPct;
-
         return {
           ...prev,
           courses: {
@@ -383,9 +271,11 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
               chapters: {
                 ...prevCourse.chapters,
                 [chapterNo]: {
-                  maxWatchedTime: nextMaxWatched,
+                  maxWatchedTime: completed
+                    ? Math.max(prevChapter.maxWatchedTime, effectiveDuration)
+                    : prevChapter.maxWatchedTime,
                   duration: prevChapter.duration,
-                  watchPct: nextPct,
+                  watchPct: completed ? 100 : prevChapter.watchPct,
                   videoCompleted: completed,
                   explicitlyUnmarked: !completed,
                   updatedAt: new Date().toISOString(),
@@ -395,15 +285,24 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
           },
         };
       });
+
+      if (user) {
+        void postProgress({
+          action: 'chapter_complete',
+          courseId,
+          chapterNo,
+          completed,
+        });
+      }
     },
-    [persist, studentRecord, user?.role],
+    [postProgress, studentRecord, user],
   );
 
   const recordOptionalQuizResult = useCallback(
     (chapterNo: number, passed: boolean, allChecked: boolean) => {
       if (!allChecked) return;
       const earned = passed ? 15 : 10;
-      persist((prev) => {
+      setOptimistic((prev) => {
         const prevPts = prev.optionalQuizPoints[chapterNo] ?? 0;
         if (prevPts >= earned) return prev;
         return {
@@ -415,19 +314,27 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
         };
       });
     },
-    [persist],
+    [],
   );
 
   const getGateAttempt = useCallback(
     (gateId: string): GateAttemptRecord => {
-      return state.gateAttempts[gateId] ?? DEFAULT_GATE_ATTEMPT;
+      return optimistic.gateAttempts[gateId] ?? DEFAULT_GATE_ATTEMPT;
     },
-    [state.gateAttempts],
+    [optimistic.gateAttempts],
+  );
+
+  const submitGateExam = useCallback(
+    async (gateId: string, selected: Record<string, number>) => {
+      if (!user) return { ok: false, error: 'Authentication required.' };
+      return postProgress({ action: 'gate_attempt', gateId, selected });
+    },
+    [postProgress, user],
   );
 
   const recordGateAttempt = useCallback(
     (gateId: string, scorePct: number, thresholdPct: number) => {
-      persist((prev) => {
+      setOptimistic((prev) => {
         const cur = prev.gateAttempts[gateId] ?? DEFAULT_GATE_ATTEMPT;
         const nextAttempts = cur.attemptsCount + 1;
         const isFirst = cur.firstAttemptScore === null;
@@ -455,54 +362,44 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
         };
       });
     },
-    [persist],
+    [],
   );
 
   const retryGateAttempt = useCallback(
-    (gateId: string) => {
-      persist((prev) => {
-        const cur = prev.gateAttempts[gateId] ?? DEFAULT_GATE_ATTEMPT;
-        return {
-          ...prev,
-          gateAttempts: {
-            ...prev.gateAttempts,
-            [gateId]: {
-              ...cur,
-              attemptSeed: cur.attemptSeed + 1,
-            },
-          },
-        };
-      });
+    async (gateId: string) => {
+      if (!user) return { ok: false, error: 'Authentication required.' };
+      return postProgress({ action: 'gate_retry', gateId });
     },
-    [persist],
+    [postProgress, user],
   );
 
   const isChapterCompleted = useCallback(
     (courseId: string, chapterNo: number): boolean => {
-      const stored = state.courses[courseId]?.chapters?.[chapterNo];
+      const stored = optimistic.courses[courseId]?.chapters?.[chapterNo];
       if (stored?.videoCompleted) return true;
       if (stored?.explicitlyUnmarked) return false;
       return Boolean(studentRecord?.completedLessons?.[courseId]?.includes(chapterNo));
     },
-    [state.courses, studentRecord],
+    [optimistic.courses, studentRecord],
   );
 
   const isGatePassed = useCallback(
     (courseId: string, gateId: string): boolean => {
-      if (state.gateAttempts[gateId]?.passed) return true;
+      if (optimistic.gateAttempts[gateId]?.passed) return true;
       const exam = getGateExamById(gateId);
       if (exam?.unlocksChapter !== null && exam?.unlocksChapter !== undefined) {
         return Boolean(studentRecord?.completedLessons?.[courseId]?.includes(exam.unlocksChapter));
       }
       return false;
     },
-    [state.gateAttempts, studentRecord],
+    [optimistic.gateAttempts, studentRecord],
   );
 
   const isChapterUnlocked = useCallback(
     (courseId: string, chapterNo: number, roleOverride?: Role): boolean => {
       const effectiveRole = roleOverride ?? user?.role ?? null;
-      if (effectiveRole === 'manager') return true;
+      if (effectiveRole === 'admin' || effectiveRole === 'tutor') return true;
+      if (!policies.sequentialUnlock) return true;
       if (chapterNo <= 1) return true;
       if (!isChapterCompleted(courseId, chapterNo - 1)) return false;
 
@@ -512,13 +409,13 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
       }
       return true;
     },
-    [user?.role, isChapterCompleted, isGatePassed],
+    [user?.role, policies.sequentialUnlock, isChapterCompleted, isGatePassed],
   );
 
   const getCompletedChapterCount = useCallback(
     (courseId: string): number => {
       const completedSet = new Set<number>(studentRecord?.completedLessons?.[courseId] ?? []);
-      const storedChapters = state.courses[courseId]?.chapters ?? {};
+      const storedChapters = optimistic.courses[courseId]?.chapters ?? {};
       for (const [chKey, chProg] of Object.entries(storedChapters)) {
         const num = Number(chKey);
         if (chProg.videoCompleted) {
@@ -529,22 +426,22 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
       }
       return completedSet.size;
     },
-    [state.courses, studentRecord],
+    [optimistic.courses, studentRecord],
   );
 
   const submitLessonRating = useCallback(
     (courseId: string, chapterNo: number, stars: LessonRatingValue, comment?: string) => {
       const now = new Date().toISOString();
       const trimmedComment = comment?.trim() ? comment.trim() : undefined;
-      persist((prev) => {
-        const courseRatings = prev.lessonRatings[courseId] ?? {};
-        const existing = courseRatings[chapterNo];
+      setOptimistic((prev) => {
+        const prevCourseRatings = prev.lessonRatings[courseId] ?? {};
+        const existing = prevCourseRatings[chapterNo];
         return {
           ...prev,
           lessonRatings: {
             ...prev.lessonRatings,
             [courseId]: {
-              ...courseRatings,
+              ...prevCourseRatings,
               [chapterNo]: {
                 stars,
                 comment: trimmedComment,
@@ -555,41 +452,57 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
           },
         };
       });
+      if (user) {
+        void postProgress({
+          action: 'lesson_rating',
+          courseId,
+          chapterNo,
+          stars,
+          comment: trimmedComment,
+        });
+      }
     },
-    [persist],
+    [postProgress, user],
   );
 
   const getLessonRating = useCallback(
     (courseId: string, chapterNo: number): LessonRatingRecord | null => {
-      return state.lessonRatings[courseId]?.[chapterNo] ?? null;
+      return optimistic.lessonRatings[courseId]?.[chapterNo] ?? null;
     },
-    [state.lessonRatings],
+    [optimistic.lessonRatings],
   );
 
   const aggregateCourseRatings = useCallback(
     (courseId: string): CourseRatingSummary => {
-      // Dependency on state.lessonRatings ensures fresh recomputation on submit
-      void state.lessonRatings[courseId];
-      return aggregateCourseRatingsFromStorage(courseId);
+      return (
+        courseRatings[courseId] ??
+        getCourse(courseId)?.ratingSummary ??
+        computeRatingSummary({ 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 })
+      );
     },
-    [state.lessonRatings],
+    [courseRatings],
   );
 
   const totalLeaderboardPoints = useMemo(() => {
-    const optPts = Object.values(state.optionalQuizPoints).reduce((sum, p) => sum + p, 0);
-    const gatePts = Object.values(state.gateAttempts).reduce((sum, g) => sum + g.pointsAwarded, 0);
-    const ratingPts = Object.values(state.lessonRatings).reduce(
+    const optPts = Object.values(optimistic.optionalQuizPoints).reduce((sum, p) => sum + p, 0);
+    const gatePts = Object.values(optimistic.gateAttempts).reduce(
+      (sum, g) => sum + g.pointsAwarded,
+      0,
+    );
+    const ratingPts = Object.values(optimistic.lessonRatings).reduce(
       (sum, chapters) => sum + Object.keys(chapters).length * 5,
       0,
     );
     return optPts + gatePts + ratingPts;
-  }, [state.optionalQuizPoints, state.gateAttempts, state.lessonRatings]);
+  }, [optimistic.optionalQuizPoints, optimistic.gateAttempts, optimistic.lessonRatings]);
 
   const value = useMemo<LearnerProgressContextValue>(
     () => ({
-      isHydrated,
-      passPercentage,
-      preferredLanguage: state.preferredLanguage,
+      isHydrated: authHydrated && storeHydrated,
+      passPercentage: policies.passPercentage,
+      maxQuizAttempts: policies.maxQuizAttempts,
+      sequentialUnlock: policies.sequentialUnlock,
+      preferredLanguage: optimistic.preferredLanguage,
       setPreferredLanguage,
       getChapterProgress,
       recordVideoProgress,
@@ -600,6 +513,7 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
       recordOptionalQuizResult,
       getGateAttempt,
       recordGateAttempt,
+      submitGateExam,
       retryGateAttempt,
       isGatePassed,
       submitLessonRating,
@@ -608,9 +522,12 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
       totalLeaderboardPoints,
     }),
     [
-      isHydrated,
-      passPercentage,
-      state.preferredLanguage,
+      authHydrated,
+      storeHydrated,
+      policies.passPercentage,
+      policies.maxQuizAttempts,
+      policies.sequentialUnlock,
+      optimistic.preferredLanguage,
       setPreferredLanguage,
       getChapterProgress,
       recordVideoProgress,
@@ -621,6 +538,7 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
       recordOptionalQuizResult,
       getGateAttempt,
       recordGateAttempt,
+      submitGateExam,
       retryGateAttempt,
       isGatePassed,
       submitLessonRating,
@@ -631,9 +549,7 @@ export function LearnerProgressProvider({ children }: { children: React.ReactNod
   );
 
   return (
-    <LearnerProgressContext.Provider value={value}>
-      {children}
-    </LearnerProgressContext.Provider>
+    <LearnerProgressContext.Provider value={value}>{children}</LearnerProgressContext.Provider>
   );
 }
 
