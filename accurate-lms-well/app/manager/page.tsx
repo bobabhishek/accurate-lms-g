@@ -26,6 +26,8 @@ import { ProgressMeter } from '../components/AdminUi';
 import { downloadCsv } from '../lib/csv-export';
 import { courses, trainingBatches } from '../lib/data';
 import { useManagerStore } from '../lib/manager-store';
+import { useAuth } from '../lib/auth-context';
+import { canManageCourseWhitelist, COURSES_ACCESS_CONFIG } from '../lib/courses-access-config';
 import {
   generateTalentRecommendations,
   getLiveCourseQualitySummary,
@@ -41,6 +43,8 @@ function formatHours(minutes: number): string {
 }
 
 export default function ExecutiveOverviewPage() {
+  const { role, user } = useAuth();
+  const showCourseWhitelist = canManageCourseWhitelist(role, user?.communityRole);
   const { students, policies, recordExport } = useManagerStore();
   const [selectedBatch, setSelectedBatch] = useState<string>('all');
   const [candidateFilter, setCandidateFilter] = useState<CandidateFilter>('all');
@@ -298,6 +302,15 @@ export default function ExecutiveOverviewPage() {
               <Download className="h-3.5 w-3.5" strokeWidth={1.5} />
               <span className="whitespace-nowrap">Export talent pack</span>
             </button>
+            {showCourseWhitelist && (
+              <Link
+                href={COURSES_ACCESS_CONFIG.adminWhitelistRoute}
+                className="inline-flex h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-4 text-xs font-medium text-[#14161A] transition-colors hover:border-[#C81E2B] hover:text-[#C81E2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C81E2B] focus-visible:ring-offset-2"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-[#687080]" strokeWidth={1.5} />
+                <span className="whitespace-nowrap">Course email access</span>
+              </Link>
+            )}
           </div>
         </div>
 

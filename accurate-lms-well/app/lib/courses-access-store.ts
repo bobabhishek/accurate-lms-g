@@ -1,5 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { students } from './data';
+import { COURSES_ACCESS_CONFIG, getCoursesAccessRole } from './courses-access-config';
 
 export type CoursePurchase = {
   id: string; userId: string; planId: string; courseIds: string[];
@@ -10,7 +12,9 @@ export type FeeExemption = {
   organization?: string; status: 'pending' | 'approved' | 'rejected';
   createdAt: string; updatedAt: string;
 };
-export type CoursesAccessStore = { purchases: CoursePurchase[]; exemptions: FeeExemption[] };
+export type CourseWhitelistEntry = { email: string; courseIds: string[]; expiresAt?: string; addedBy: string; createdAt: string };
+export type CourseUserRecord = { userId: string; email: string };
+export type CoursesAccessStore = { purchases: CoursePurchase[]; exemptions: FeeExemption[]; whitelist: CourseWhitelistEntry[]; users: CourseUserRecord[] };
 
 const ROOT = path.join(process.cwd(), '.courses-data');
 const STORE = path.join(ROOT, 'store.json');
@@ -21,10 +25,10 @@ export async function readCoursesAccessStore(): Promise<CoursesAccessStore> {
   try {
     const raw = await fs.readFile(STORE, 'utf8');
     const data = JSON.parse(raw) as Partial<CoursesAccessStore>;
-    return { purchases: Array.isArray(data.purchases) ? data.purchases : [], exemptions: Array.isArray(data.exemptions) ? data.exemptions : [] };
+    return { purchases: Array.isArray(data.purchases) ? data.purchases : [], exemptions: Array.isArray(data.exemptions) ? data.exemptions : [], whitelist: Array.isArray(data.whitelist) ? data.whitelist : [], users: Array.isArray(data.users) ? data.users : [] };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    return { purchases: [], exemptions: [] };
+    return { purchases: [], exemptions: [], whitelist: [], users: [] };
   }
 }
 
@@ -42,7 +46,7 @@ export function mutateCoursesAccessStore<T>(mutator: (store: CoursesAccessStore)
   return task;
 }
 
-export function getCoursesSession(req: Request): { userId: string; role: 'learner' | 'manager'; isAdmin: boolean } | null {
+export function getCoursesSession(req: Request): { userId: string; role: 'learner' | 'manager'; accessRole: string; isAdmin: boolean } | null {
   const cookie = req.headers.get('cookie') ?? '';
   const roleMatch = cookie.match(/(?:^|;\s*)acqe_session=([^;]+)/);
   const userMatch = cookie.match(/(?:^|;\s*)acqe_user=([^;]+)/);
@@ -54,7 +58,13 @@ export function getCoursesSession(req: Request): { userId: string; role: 'learne
     user = JSON.parse(decodeURIComponent(userMatch[1]));
   } catch { return null; }
   if ((role !== 'learner' && role !== 'manager') || typeof user.id !== 'string' || !user.id.trim()) return null;
-  return { userId: user.id, role, isAdmin: role === 'manager' && user.id === 'admin-acqe' && user.communityRole === 'admin' };
+  const accessRole = getCoursesAccessRole(role, typeof user.communityRole === 'string' ? user.communityRole : null) ?? role;
+  return { userId: user.id, role: role as 'learner' | 'manager', accessRole, isAdmin: accessRole === COURSES_ACCESS_CONFIG.roles.admin };
+}
+
+export async function lookupCourseUserEmail(userId: string): Promise<string | null> {
+  const store = await readCoursesAccessStore();
+  return store.users.find((user) => user.userId === userId)?.email ?? students.find((student) => student.id === userId)?.email ?? null;
 }
 
 export function makeCourseRecordId(prefix: string): string {

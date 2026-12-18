@@ -60,6 +60,11 @@ function setSessionCookie(user: AuthUser) {
     title: user.title,
   });
   document.cookie = `${USER_COOKIE_NAME}=${encodeURIComponent(cookiePayload)}; path=/; SameSite=Lax`;
+  void fetch('/api/courses/identity', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: user.email }),
+  }).catch(() => undefined);
 }
 
 function clearSessionCookie() {
