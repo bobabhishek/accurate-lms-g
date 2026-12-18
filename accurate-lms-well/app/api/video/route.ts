@@ -1,6 +1,9 @@
 import https from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { NextRequest, NextResponse } from 'next/server';
+import { catalogCourses } from '../../lib/data';
+import { canAccess } from '../../lib/courses-access';
+import { getCoursesSession } from '../../lib/courses-access-store';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -229,14 +232,9 @@ function clampRangeHeader(rangeHeader: string): string {
 }
 
 async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
-  const sessionRole = req.cookies.get('acqe_session')?.value;
-  if (
-    sessionRole !== 'learner' &&
-    sessionRole !== 'admin' &&
-    sessionRole !== 'manager' &&
-    sessionRole !== 'tutor'
-  ) {
-    return new NextResponse('Unauthorized: Sign in as a Student, Tutor, or Admin to stream course videos', {
+  const session = getCoursesSession(req);
+  if (!session) {
+    return new NextResponse('Unauthorized: Sign in as a Student or Admin to stream course videos', {
       status: 401,
     });
   }
@@ -260,6 +258,11 @@ async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
       status: 403,
     });
   }
+
+  const resource = catalogCourses.flatMap((course) => course.lessons.map((lesson) => ({ course, lesson })))
+    .find(({ lesson }) => [lesson.videoUrl, ...Object.values(lesson.videoUrls ?? {})].some((source) => source && new URL(source).href === targetUrl.href));
+  if (!resource) return new NextResponse('Forbidden: Unknown course video.', { status: 403 });
+  if (!await canAccess(session, resource.course, resource.lesson)) return new NextResponse('Course purchase or approved exemption required.', { status: 403 });
 
   // Forward Range & caching headers from the client
   const fetchHeaders: Record<string, string> = {
