@@ -66,11 +66,14 @@ import {
   type CommunityRole,
   type CommunityStore,
   type CommunityTargetType,
+  fetchCommunityLeaderboard,
 } from '../lib/community';
+import { COMMUNITY_CONFIG } from '../lib/community-config';
 
 type ChannelTab = 'all' | 'general' | 'topic' | 'media';
 type SortTab = 'latest' | 'trending' | 'unanswered';
 type FeedFilter = 'all' | 'batch' | 'unanswered' | 'mine';
+type CommunitySection = 'questions' | 'feed' | 'leaderboard';
 
 const panelClass =
   'rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_10px_rgba(20,22,26,0.025)]';
@@ -223,6 +226,38 @@ function CommunityLoading() {
   );
 }
 
+function LeaderboardPanel({
+  data,
+  authors,
+  currentUserId,
+}: {
+  data: Awaited<ReturnType<typeof fetchCommunityLeaderboard>> | null;
+  authors?: CommunityStore['authors'];
+  currentUserId: string;
+}) {
+  if (!data) return <p className="mt-3 text-xs text-[#687080]">Loading points…</p>;
+  return (
+    <div className="mt-3 space-y-3">
+      {data.entries.map((entry) => {
+        const author = getCommunityAuthor(entry.authorId, authors);
+        return <div key={entry.authorId} className="flex min-w-0 items-center gap-2.5">
+          <RoleAvatar authorId={entry.authorId} authors={authors} compact />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-semibold text-[#14161A]">{author.name}</p>
+            <p className="text-[10px] text-[#687080]">Rank #{entry.rank}</p>
+          </div>
+          <span className={`${monoClass} shrink-0 text-[#687080]`}>{entry.points} pts</span>
+        </div>;
+      })}
+      {data.entries.length === 0 && <p className="text-xs text-[#687080]">No contributors yet.</p>}
+      {data.currentUser && !data.entries.some((entry) => entry.authorId === currentUserId) && <div className="border-t border-slate-100 pt-3">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-[#687080]">Your standing</p>
+        <p className="mt-1 text-xs font-semibold text-[#14161A]">{data.currentUser.rank ? `Rank #${data.currentUser.rank}` : 'Unranked'} · {data.currentUser.points} pts</p>
+      </div>}
+    </div>
+  );
+}
+
 function CommunityHubInner({ postId }: { postId?: string }) {
   const { role, user, isHydrated } = useAuth();
   const router = useRouter();
@@ -241,6 +276,9 @@ function CommunityHubInner({ postId }: { postId?: string }) {
   const [selectedTag, setSelectedTag] = useState('');
   const [page, setPage] = useState(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [mobileSection, setMobileSection] = useState<CommunitySection>('feed');
+  const [questionTab, setQuestionTab] = useState<'open' | 'answered'>('open');
+  const [leaderboard, setLeaderboard] = useState<Awaited<ReturnType<typeof fetchCommunityLeaderboard>> | null>(null);
 
   // Two-tab Create Modal state
   const [createOpen, setCreateOpen] = useState(false);
@@ -314,6 +352,11 @@ function CommunityHubInner({ postId }: { postId?: string }) {
     if (!isHydrated || !role) return;
     void loadStore(false);
   }, [isHydrated, role, loadStore]);
+
+  useEffect(() => {
+    if (!isHydrated || !role) return;
+    void fetchCommunityLeaderboard().then(setLeaderboard).catch(() => setLeaderboard(null));
+  }, [isHydrated, role, store?.updatedAt]);
 
   // Real-time background sync across all users (polling every 6s when visible + on window focus)
   useEffect(() => {
@@ -821,6 +864,12 @@ function CommunityHubInner({ postId }: { postId?: string }) {
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={COMMUNITY_CONFIG.coursesRoute}
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-[#14161A] hover:border-[#B42318]"
+            >
+              {COMMUNITY_CONFIG.coursesLabel}
+            </Link>
             <button
               type="button"
               onClick={() => void loadStore(true)}
@@ -912,12 +961,51 @@ function CommunityHubInner({ postId }: { postId?: string }) {
             onError={setNotice}
           />
         ) : (
-          <div className="grid min-h-0 items-start gap-5 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch">
+          <>
+          <nav className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-white p-1 lg:hidden" aria-label="Community sections">
+            {(['questions', 'feed', 'leaderboard'] as CommunitySection[]).map((section) => (
+              <button key={section} type="button" onClick={() => setMobileSection(section)} aria-pressed={mobileSection === section} className={`min-h-11 rounded-lg px-2 text-xs font-semibold ${mobileSection === section ? 'bg-[#14161A] text-white' : 'text-[#4E5563]'}`}>
+                {section === 'questions' ? COMMUNITY_CONFIG.questionsLabel : section === 'feed' ? COMMUNITY_CONFIG.feedLabel : COMMUNITY_CONFIG.leaderboardLabel}
+              </button>
+            ))}
+          </nav>
+          {mobileSection === 'questions' && (
+            <section className={`${panelClass} p-4 lg:hidden`} aria-label={COMMUNITY_CONFIG.questionsLabel}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{COMMUNITY_CONFIG.questionsLabel}</h2>
+                <button type="button" onClick={() => { openCreate('topic'); setDraftIsQuestion(true); }} className="min-h-11 rounded-lg bg-[#14161A] px-3 text-xs font-semibold text-white">Ask a doubt</button>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {(['open', 'answered'] as const).map((tab) => <button key={tab} type="button" onClick={() => setQuestionTab(tab)} aria-pressed={questionTab === tab} className={`min-h-11 rounded-lg border text-xs font-semibold capitalize ${questionTab === tab ? 'border-[#B42318] bg-rose-50 text-[#B42318]' : 'border-slate-200 text-[#4E5563]'}`}>{tab}</button>)}
+              </div>
+              <div className="mt-3 space-y-2">
+                {posts.filter((post) => post.isQuestion && post.status === questionTab).map((post) => <Link key={post.id} href={`/community/${post.id}`} className="block min-h-11 rounded-lg border border-slate-100 p-3 text-sm font-medium text-[#14161A]">{post.title || post.body.slice(0, 100)}</Link>)}
+                {!posts.some((post) => post.isQuestion && post.status === questionTab) && <p className="py-8 text-center text-xs text-[#687080]">No {questionTab} doubts yet.</p>}
+              </div>
+            </section>
+          )}
+          {mobileSection === 'leaderboard' && (
+            <section className={`${panelClass} p-4 lg:hidden`} aria-label={COMMUNITY_CONFIG.leaderboardLabel}>
+              <h2 className="text-sm font-semibold">{COMMUNITY_CONFIG.leaderboardLabel}</h2>
+              <LeaderboardPanel data={leaderboard} authors={authorsMap} currentUserId={currentUserId} />
+            </section>
+          )}
+          <div className={`grid min-h-0 items-start gap-5 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch ${mobileSection !== 'feed' ? 'hidden lg:grid' : ''}`}>
             <aside
               className={`${panelClass} hidden space-y-3 overflow-y-auto p-4 lg:sticky lg:top-2 lg:col-span-3 lg:block lg:h-full lg:min-h-0 lg:self-start`}
-              aria-label="Community filters"
+              aria-label={COMMUNITY_CONFIG.questionsLabel}
             >
-              {renderSidebarFilters()}
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{COMMUNITY_CONFIG.questionsLabel}</h2>
+                <button type="button" onClick={() => { openCreate('topic'); setDraftIsQuestion(true); }} className="min-h-11 rounded-lg bg-[#14161A] px-3 text-xs font-semibold text-white">Ask a doubt</button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(['open', 'answered'] as const).map((tab) => <button key={tab} type="button" onClick={() => setQuestionTab(tab)} aria-pressed={questionTab === tab} className={`min-h-11 rounded-lg border text-xs font-semibold capitalize ${questionTab === tab ? 'border-[#B42318] bg-rose-50 text-[#B42318]' : 'border-slate-200 text-[#4E5563]'}`}>{tab}</button>)}
+              </div>
+              <div className="space-y-2">
+                {posts.filter((post) => post.isQuestion && post.status === questionTab).map((post) => <Link key={post.id} href={`/community/${post.id}`} className="block min-h-11 rounded-lg border border-slate-100 p-3 text-xs font-medium leading-relaxed text-[#14161A]">{post.title || post.body.slice(0, 100)}</Link>)}
+                {!posts.some((post) => post.isQuestion && post.status === questionTab) && <p className="py-8 text-center text-xs text-[#687080]">No {questionTab} doubts yet.</p>}
+              </div>
             </aside>
 
             <section
@@ -1176,7 +1264,7 @@ function CommunityHubInner({ postId }: { postId?: string }) {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {visiblePosts.slice(0, page * 8).map((post) => {
+                  {visiblePosts.slice(0, page * COMMUNITY_CONFIG.pageSize).map((post) => {
                     const postComments = comments.filter((comment) => comment.postId === post.id);
                     const liked = store.likes.some(
                       (like) =>
@@ -1218,7 +1306,7 @@ function CommunityHubInner({ postId }: { postId?: string }) {
                 </div>
               )}
 
-              {channelTab !== 'media' && visiblePosts.length > page * 8 && (
+              {channelTab !== 'media' && visiblePosts.length > page * COMMUNITY_CONFIG.pageSize && (
                 <button
                   type="button"
                   onClick={() => setPage((value) => value + 1)}
@@ -1231,67 +1319,12 @@ function CommunityHubInner({ postId }: { postId?: string }) {
 
             <aside
               className="hidden space-y-3 overflow-y-auto lg:sticky lg:top-2 lg:col-span-3 lg:block lg:h-full lg:min-h-0 lg:self-start"
-              aria-label="Community information"
+              aria-label={COMMUNITY_CONFIG.leaderboardLabel}
             >
-              <div className={`${panelClass} p-4`}>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-[#14161A]">Pinned announcements</h2>
-                  <Pin className="h-4 w-4 text-[#B42318]" />
-                </div>
-                <div className="mt-3 space-y-3">
-                  {pinnedPosts.length ? (
-                    pinnedPosts.map((post) => {
-                      const pAuthor = getCommunityAuthor(
-                        post.authorId,
-                        authorsMap,
-                        post.authorSnapshot,
-                      );
-                      return (
-                        <Link
-                          key={post.id}
-                          href={`/community/${post.id}`}
-                          className="block border-t border-slate-100 pt-3 first:border-0 first:pt-0"
-                        >
-                          <p className="line-clamp-2 text-xs font-semibold leading-relaxed text-[#14161A] hover:text-[#B42318]">
-                            {post.title || post.body}
-                          </p>
-                          <p className="mt-1 text-[10px] text-[#687080]">
-                            {timeAgo(post.createdAt)} · {pAuthor.name}
-                          </p>
-                        </Link>
-                      );
-                    })
-                  ) : (
-                    <p className="text-xs text-[#687080]">No announcements yet.</p>
-                  )}
-                </div>
-              </div>
-
-              <div className={`${panelClass} p-4`}>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-semibold text-[#14161A]">Top contributors</h2>
-                  <Users className="h-4 w-4 text-[#687080]" />
-                </div>
-                <div className="mt-3 space-y-3">
-                  {contributors.map(([authorId, count], index) => {
-                    const author = getCommunityAuthor(authorId, authorsMap);
-                    return (
-                      <div key={authorId} className="flex items-center gap-2.5">
-                        <RoleAvatar authorId={authorId} authors={authorsMap} compact />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-[#14161A]">
-                            {author.name}
-                          </p>
-                          <p className="truncate text-[10px] text-[#687080]">{author.title}</p>
-                        </div>
-                        <span className={`${monoClass} text-[#687080]`}>
-                          #{index + 1} · {count}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <section className={`${panelClass} p-4`}>
+                <h2 className="text-xs font-semibold text-[#14161A]">{COMMUNITY_CONFIG.leaderboardLabel}</h2>
+                <LeaderboardPanel data={leaderboard} authors={authorsMap} currentUserId={currentUserId} />
+              </section>
 
               <details className={`${panelClass} group p-4`}>
                 <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
@@ -1308,6 +1341,7 @@ function CommunityHubInner({ postId }: { postId?: string }) {
               </details>
             </aside>
           </div>
+          </>
         )}
       </main>
 
@@ -1965,6 +1999,10 @@ function PostCard({
   onError: (message: string) => void;
 }) {
   const [repliesOpen, setRepliesOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editTitle, setEditTitle] = useState(post.title);
+  const [editBody, setEditBody] = useState(post.body);
+  const [savingEdit, setSavingEdit] = useState(false);
   const author = getCommunityAuthor(post.authorId, authors, post.authorSnapshot);
   const preview = post.body.length > 210 ? `${post.body.slice(0, 210).trim()}…` : post.body;
   const hasCourseContext = Boolean(post.courseId);
@@ -1986,6 +2024,7 @@ function PostCard({
             <RoleTag role={author.role} />
             <CategoryBadge category={post.category} />
             <span className="text-[10px] text-[#9299A5]">{timeAgo(post.createdAt)}</span>
+            {post.editedAt && <span className="text-[10px] text-[#9299A5]">edited</span>}
             {post.pinned && <Pin className="h-3.5 w-3.5 text-[#B42318]" aria-label="Pinned" />}
             {post.locked && <Lock className="h-3.5 w-3.5 text-[#687080]" aria-label="Locked" />}
             {canDelete && (
@@ -2009,6 +2048,22 @@ function PostCard({
               {post.title}
             </Link>
           )}
+          {post.authorId === currentUserId && <button type="button" onClick={() => setEditing((value) => !value)} className="mt-2 min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-medium text-[#4E5563]">{editing ? 'Cancel edit' : 'Edit post'}</button>}
+          {editing && <form className="mt-3 space-y-2" onSubmit={async (event) => {
+            event.preventDefault();
+            setSavingEdit(true);
+            try {
+              const next = await apiUpdatePost(post.id, { action: 'edit', title: editTitle, body: editBody });
+              onStoreChange(next);
+              setEditing(false);
+            } catch (error) {
+              onError(error instanceof Error ? error.message : 'Could not save post.');
+            } finally { setSavingEdit(false); }
+          }}>
+            <input value={editTitle} onChange={(event) => setEditTitle(event.target.value)} maxLength={140} placeholder="Title" className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm" />
+            <textarea value={editBody} onChange={(event) => setEditBody(event.target.value)} maxLength={6000} rows={4} className="w-full rounded-lg border border-slate-200 p-3 text-sm" />
+            <button type="submit" disabled={savingEdit} className="min-h-11 rounded-lg bg-[#14161A] px-4 text-xs font-semibold text-white">{savingEdit ? 'Saving…' : 'Save changes'}</button>
+          </form>}
           {preview && (
             <p
               className={`${
@@ -2067,7 +2122,7 @@ function PostCard({
                   liked ? 'font-semibold text-[#B42318]' : ''
                 }`}
               >
-                <Heart className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
+                <ThumbsUp className={`h-3.5 w-3.5 ${liked ? 'fill-current' : ''}`} />
                 {post.likesCount}
               </button>
               <button
@@ -2510,16 +2565,15 @@ function DetailView({
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-12">
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex min-h-11 items-center gap-2 text-xs font-medium text-[#687080] hover:text-[#14161A] lg:col-span-12"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to community
+      </button>
       <section className="min-w-0 space-y-4 lg:col-span-8">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-2 text-xs font-medium text-[#687080] hover:text-[#14161A]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to community
-        </button>
-
         <article className={`${panelClass} p-5 sm:p-7`}>
           <div className="flex flex-wrap items-center gap-2">
             <CategoryBadge category={post.category} />
@@ -2691,7 +2745,7 @@ function DetailView({
         )}
       </section>
 
-      <aside className="space-y-4 lg:col-span-4">
+      <aside className="self-start lg:col-span-4">
         <section className={`${panelClass} p-4`}>
           <h2 className="text-xs font-semibold">Thread details</h2>
           <div className="mt-3 space-y-3 text-xs">
@@ -2716,15 +2770,6 @@ function DetailView({
               <p className="mt-1 text-[#4E5563]">{new Date(post.createdAt).toLocaleString()}</p>
             </div>
           </div>
-        </section>
-
-        <section className={`${panelClass} p-4`}>
-          <h2 className="text-xs font-semibold">Deletion &amp; permissions</h2>
-          <p className="mt-2 text-[11px] leading-relaxed text-[#687080]">
-            Authors can delete their own posts and replies anytime. Only users with the{' '}
-            <strong className="text-[#14161A]">Admin</strong> role have full access to delete
-            everyone’s messages.
-          </p>
         </section>
       </aside>
     </div>

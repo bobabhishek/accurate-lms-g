@@ -45,6 +45,7 @@ export type CommunityPost = {
   reactions: Record<string, string[]>;
   viewsCount: number;
   createdAt: string;
+  editedAt?: string;
 };
 
 export type CommunityComment = {
@@ -128,165 +129,12 @@ export function getCommunityAuthor(
 }
 
 export const seedCommunityStore: CommunityStore = {
-  authors: Object.fromEntries(communityAuthors.map((author) => [author.id, author])),
-  updatedAt: '2026-12-16T09:00:00.000Z',
-  posts: [
-    {
-      id: 'general-welcome-chat',
-      authorId: 'admin-acqe',
-      category: 'general',
-      title: 'Welcome to the ACQE Community Hub',
-      body: 'Use General Chat for quick updates, sharing inspection photos, PDFs, or study tips. Switch to the Topic / Course tab anytime you want to optionally tag a specific course or chapter.',
-      courseId: null,
-      chapterId: null,
-      tags: ['welcome', 'community'],
-      attachments: [],
-      isQuestion: false,
-      status: 'open',
-      pinned: true,
-      locked: false,
-      likesCount: 16,
-      reactions: { '👍': ['arjun-mehta', 'priya-sharma'], '🔥': ['rohan-deshmukh'] },
-      viewsCount: 245,
-      createdAt: '2026-12-16T09:00:00.000Z',
-    },
-    {
-      id: 'datum-simulator',
-      authorId: 'arjun-mehta',
-      category: 'topic',
-      title: 'How do you establish a datum reference frame on a thin-wall part?',
-      body: 'I am working with a thin-wall housing and the part flexes slightly in the vise. What is your preferred setup to establish primary, secondary, and tertiary datums without distorting the part?',
-      courseId: 'gdt-fundamentals',
-      chapterId: '03',
-      tags: ['datums', 'inspection'],
-      attachments: [],
-      isQuestion: true,
-      status: 'unanswered',
-      pinned: false,
-      locked: false,
-      likesCount: 8,
-      reactions: { '💡': ['sneha-patil'] },
-      viewsCount: 124,
-      createdAt: '2026-12-16T08:30:00.000Z',
-    },
-    {
-      id: 'general-shopfloor-tip',
-      authorId: 'rohan-deshmukh',
-      category: 'general',
-      title: '',
-      body: 'Quick tip from today’s shop-floor calibration check: always let granite surface plates and test parts soak at 20 °C for at least 30 minutes before taking repeatability readings.',
-      courseId: null,
-      chapterId: null,
-      tags: ['metrology', 'shopfloor'],
-      attachments: [],
-      isQuestion: false,
-      status: 'open',
-      pinned: false,
-      locked: false,
-      likesCount: 9,
-      reactions: { '👍': ['bhakti-deshmukh', 'priya-sharma'] },
-      viewsCount: 88,
-      createdAt: '2026-12-15T18:20:00.000Z',
-    },
-    {
-      id: 'position-tolerance',
-      authorId: 'priya-sharma',
-      category: 'topic',
-      title: 'Position tolerance: when should MMC apply to the datum feature?',
-      body: 'I understand bonus tolerance on the controlled feature, but I am unsure when datum feature mobility is appropriate. Could someone explain it with a practical inspection example?',
-      courseId: 'gdt-fundamentals',
-      chapterId: '06',
-      tags: ['position', 'mmc'],
-      attachments: [],
-      isQuestion: true,
-      status: 'answered',
-      pinned: false,
-      locked: false,
-      likesCount: 14,
-      reactions: { '❤️': ['arjun-mehta'] },
-      viewsCount: 218,
-      createdAt: '2026-12-15T13:10:00.000Z',
-    },
-    {
-      id: 'announcement-dec',
-      authorId: 'bhakti-deshmukh',
-      category: 'topic',
-      title: 'December cohort: open lab and measurement clinic',
-      body: 'The next GD&T open lab is scheduled for Friday. Bring one drawing or inspection challenge and we will work through datum strategy, probe access, and report interpretation together.',
-      courseId: 'gdt-fundamentals',
-      chapterId: '05',
-      tags: ['announcement', 'open-lab'],
-      attachments: [],
-      isQuestion: false,
-      status: 'answered',
-      pinned: true,
-      locked: false,
-      likesCount: 21,
-      reactions: { '🔥': ['priya-sharma', 'sneha-patil'] },
-      viewsCount: 306,
-      createdAt: '2026-12-14T09:00:00.000Z',
-    },
-    {
-      id: 'profile-flatness',
-      authorId: 'sneha-patil',
-      category: 'topic',
-      title: 'Flatness callout on a cast surface — how should I inspect it?',
-      body: 'The drawing calls out flatness on a cast mounting face. Would you inspect the full surface as-is or first define a cleaned-up area? I would appreciate recommendations for a repeatable setup.',
-      courseId: 'gdt-fundamentals',
-      chapterId: '04',
-      tags: ['flatness', 'inspection'],
-      attachments: [],
-      isQuestion: true,
-      status: 'unanswered',
-      pinned: false,
-      locked: false,
-      likesCount: 5,
-      reactions: {},
-      viewsCount: 92,
-      createdAt: '2026-12-13T16:45:00.000Z',
-    },
-  ],
-  comments: [
-    {
-      id: 'answer-position',
-      postId: 'position-tolerance',
-      authorId: 'bhakti-deshmukh',
-      body: 'Start with the datum reference frame shown on the drawing. Datum feature shift is useful only when the referenced datum feature has a stated material boundary modifier and the setup permits the movement; verify the exact standard and inspection plan for your part.',
-      attachments: [],
-      parentId: null,
-      isAccepted: true,
-      reactions: { '👍': ['priya-sharma', 'rohan-deshmukh'] },
-      createdAt: '2026-12-15T15:40:00.000Z',
-    },
-    {
-      id: 'reply-position',
-      postId: 'position-tolerance',
-      authorId: 'priya-sharma',
-      body: 'That distinction between the drawing modifier and the actual setup helps a lot. Thank you!',
-      attachments: [],
-      parentId: 'answer-position',
-      replyToPreview: {
-        authorName: 'Bhakti Deshmukh',
-        snippet: 'Start with the datum reference frame shown on the drawing...',
-      },
-      isAccepted: false,
-      reactions: {},
-      createdAt: '2026-12-15T16:05:00.000Z',
-    },
-    {
-      id: 'comment-welcome-1',
-      postId: 'general-welcome-chat',
-      authorId: 'arjun-mehta',
-      body: 'Glad to have General Chat + PDF sharing in one place. Looking forward to sharing fixture sketches here!',
-      attachments: [],
-      parentId: null,
-      isAccepted: false,
-      reactions: { '👍': ['admin-acqe'] },
-      createdAt: '2026-12-16T09:15:00.000Z',
-    },
-  ],
+  authors: {},
+  posts: [],
+  comments: [],
   likes: [],
   reports: [],
+  updatedAt: new Date(0).toISOString(),
 };
 
 export function getCourseLabel(courseId?: string | null): string {
@@ -361,6 +209,7 @@ export async function apiUpdatePost(
   postId: string,
   payload:
     | { action: 'pin' | 'lock' | 'view' }
+    | { action: 'edit'; title: string; body: string }
     | { action: 'accept'; commentId: string },
 ): Promise<CommunityStore> {
   const res = await fetch(`/api/community/posts/${encodeURIComponent(postId)}/`, {
@@ -369,6 +218,20 @@ export async function apiUpdatePost(
     body: JSON.stringify(payload),
   });
   return parseApiResponse<CommunityStore>(res);
+}
+
+export type CommunityLeaderboardEntry = {
+  authorId: string;
+  points: number;
+  rank: number;
+};
+
+export async function fetchCommunityLeaderboard(): Promise<{
+  entries: CommunityLeaderboardEntry[];
+  currentUser: CommunityLeaderboardEntry | null;
+}> {
+  const res = await fetch('/api/community/leaderboard/', { cache: 'no-store' });
+  return parseApiResponse(res);
 }
 
 export async function apiAddComment(input: {

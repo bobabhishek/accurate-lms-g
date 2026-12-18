@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { CommunityAttachment } from '../../../../lib/community';
+import { cleanCommunityText } from '../../../../lib/community-server';
 import {
   canAcceptAnswer,
   canDeletePost,
@@ -33,7 +34,7 @@ export async function PATCH(
   }
 
   const action = payload.action;
-  if (action !== 'pin' && action !== 'lock' && action !== 'accept' && action !== 'view') {
+  if (action !== 'pin' && action !== 'lock' && action !== 'accept' && action !== 'view' && action !== 'edit') {
     return NextResponse.json({ error: 'Unsupported action.' }, { status: 400 });
   }
 
@@ -47,6 +48,21 @@ export async function PATCH(
 
       if (action === 'view') {
         post.viewsCount += 1;
+        return { store: current, result: current };
+      }
+
+      if (action === 'edit') {
+        if (post.authorId !== user.id) {
+          throw Object.assign(new Error('Only the author can edit this post.'), { status: 403 });
+        }
+        const title = cleanCommunityText(typeof payload.title === 'string' ? payload.title : '', 140);
+        const body = cleanCommunityText(typeof payload.body === 'string' ? payload.body : '', 6000);
+        if (!title && !body && post.attachments.length === 0) {
+          throw Object.assign(new Error('Add a title, message, or attachment before saving.'), { status: 400 });
+        }
+        post.title = title;
+        post.body = body;
+        post.editedAt = new Date().toISOString();
         return { store: current, result: current };
       }
 
