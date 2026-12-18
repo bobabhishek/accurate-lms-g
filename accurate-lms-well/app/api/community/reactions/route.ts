@@ -47,14 +47,13 @@ export async function POST(req: NextRequest) {
       }
 
       if (mode === 'like') {
-        const idx = current.likes.findIndex(
-          (like) =>
-            like.userId === user.id &&
-            like.targetType === targetType &&
-            like.targetId === targetId,
+        const matchingIndexes = current.likes.flatMap((like, index) =>
+          like.userId === user.id && like.targetType === targetType && like.targetId === targetId
+            ? [index]
+            : [],
         );
-        if (idx >= 0) {
-          current.likes.splice(idx, 1);
+        if (matchingIndexes.length > 0) {
+          for (const idx of matchingIndexes.reverse()) current.likes.splice(idx, 1);
           if (targetType === 'post') {
             const post = target as (typeof current.posts)[number];
             post.likesCount = Math.max(0, post.likesCount - 1);

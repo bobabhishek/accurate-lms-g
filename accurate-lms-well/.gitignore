@@ -6,4 +6,3 @@ tsconfig.tsbuildinfo
 !.env.example
 apple-design-skill/
 .community-data/
-.lms-data/
