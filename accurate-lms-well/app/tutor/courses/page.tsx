@@ -37,8 +37,9 @@ import {
 export default function TutorCoursesPage() {
   const { user } = useAuth();
   const { students: liveStudents, tutors } = useLmsStore();
-  const assignedIds = tutors[0]?.assignedCourseIds ?? user?.assignedCourseIds;
-  const { activeCourses } = useMemo(
+  const tutorProfile = tutors.find((t) => t.id === user?.id) ?? tutors[0];
+  const assignedIds = tutorProfile?.assignedCourseIds ?? user?.assignedCourseIds;
+  const { activeCourses, catalog } = useMemo(
     () => getTutorCourses(assignedIds),
     [assignedIds],
   );
@@ -60,7 +61,7 @@ export default function TutorCoursesPage() {
         description="Courses assigned to your teaching profile, including chapter-level completion, preview links, and enrolled cohort performance."
       />
 
-      {activeCourses.length === 0 ? (
+      {activeCourses.length === 0 && catalog.length === 0 ? (
         <Card className="p-8 text-center">
           <BookOpen className="mx-auto h-8 w-8 text-[#687080]" strokeWidth={1.5} />
           <h2 className="mt-3 text-base font-semibold text-[#14161A]">No courses assigned yet</h2>
@@ -378,6 +379,53 @@ export default function TutorCoursesPage() {
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {catalog.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-[#14161A]">
+                Assigned Upcoming / Catalog Tracks ({catalog.length})
+              </h2>
+              <p className="text-xs text-[#687080]">
+                Catalog courses assigned to your teaching profile. Video lessons unlock when each track goes live.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {catalog.map((track) => (
+              <Card key={track.id} className="p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-medium text-[#C81E2B]">
+                    {track.eyebrow}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="success">
+                      <CheckCircle2 className="h-3 w-3" strokeWidth={1.5} />
+                      Assigned
+                    </Badge>
+                    <Badge variant="neutral">Scheduled</Badge>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-[#14161A]">{track.title}</h3>
+                  <p className="mt-1 text-xs text-[#4E5563] leading-relaxed">{track.description}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-xs text-[#687080]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    {track.units.length} units · {track.lessons.length} chapters
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock3 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                    {track.totalDuration}
+                  </span>
+                </div>
+              </Card>
+            ))}
+          </div>
         </div>
       )}
     </div>

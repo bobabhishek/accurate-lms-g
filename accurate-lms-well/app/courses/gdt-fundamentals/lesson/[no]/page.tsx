@@ -27,6 +27,7 @@ export default function DynamicLessonPage({
 
   return (
     <LessonWorkspace
+      courseId="gdt-fundamentals"
       lesson={lesson}
       prevHref={`/courses/gdt-fundamentals/lesson/${prevNo}`}
       prevLabel={`Prev: Ch ${prevNo}`}

@@ -20,9 +20,9 @@ export type Course = {
 };
 
 const toneMap = {
-  red: { line: '#C81E2B', badge: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
-  lavender: { line: '#334155', badge: 'border-slate-200 bg-[#F0F2F5] text-[#4E5563]' },
-  charcoal: { line: '#334155', badge: 'border-slate-200 bg-[#F0F2F5] text-[#4E5563]' },
+  red: { line: '#C8102E', badge: 'border-emerald-200 bg-emerald-50 text-[#15803D]' },
+  lavender: { line: '#18181B', badge: 'border-[#E4E0E2] bg-[#F5F2F3] text-[#4E5563]' },
+  charcoal: { line: '#18181B', badge: 'border-[#E4E0E2] bg-[#F5F2F3] text-[#4E5563]' },
 };
 
 const tagByCourseId: Record<string, string> = {
@@ -151,27 +151,37 @@ function CourseThumbnail({
 
   return (
     <div
-      className={`relative h-36 overflow-hidden rounded-lg border border-slate-200/80 ${
-        comingSoon ? 'bg-[#F0F2F5]' : 'bg-[#F5F6F8]'
+      className={`relative h-40 overflow-hidden rounded-lg border ${
+        comingSoon
+          ? 'border-[#E4E0E2] bg-[#F8F7F8]'
+          : 'border-[#FDE8EC] bg-gradient-to-br from-[#FFF1F3]/75 via-[#F8FAFC] to-white'
       }`}
     >
       <div
-        className="absolute inset-0 opacity-35 pointer-events-none"
+        className="absolute inset-0 opacity-45 pointer-events-none"
         style={{
-          backgroundImage: 'linear-gradient(#CBD5E1 1px, transparent 1px), linear-gradient(90deg, #CBD5E1 1px, transparent 1px)',
+          backgroundImage: comingSoon
+            ? 'linear-gradient(#CBD5E1 1px, transparent 1px), linear-gradient(90deg, #CBD5E1 1px, transparent 1px)'
+            : 'linear-gradient(rgba(200,16,46,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(200,16,46,0.14) 1px, transparent 1px)',
           backgroundSize: '20px 20px',
         }}
       />
       <svg
         viewBox="0 0 380 180"
-        className={`relative h-full w-full ${comingSoon ? 'opacity-75' : ''}`}
+        className="relative h-full w-full"
         aria-hidden="true"
         shapeRendering="geometricPrecision"
       >
         <CourseArtwork courseId={courseId} line={colors.line} />
       </svg>
       <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5">
-        <span className="rounded-md border border-slate-200/90 bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#4E5563]">
+        <span
+          className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold shadow-xs ${
+            comingSoon
+              ? 'border border-[#E4E0E2] bg-white/95 text-[#18181B]'
+              : 'bg-[#18181B] text-white'
+          }`}
+        >
           {tag}
         </span>
       </div>
@@ -179,7 +189,15 @@ function CourseThumbnail({
   );
 }
 
-export default function CourseCard({ course, index }: { course: Course; index: number }) {
+export default function CourseCard({
+  course,
+  index,
+  layout = 'grid',
+}: {
+  course: Course;
+  index: number;
+  layout?: 'grid' | 'list';
+}) {
   const colors = toneMap[course.tone];
   const reduceMotion = useReducedMotion();
   const isComingSoon = course.status === 'coming-soon';
@@ -192,39 +210,56 @@ export default function CourseCard({ course, index }: { course: Course; index: n
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{
-        duration: reduceMotion ? 0.01 : 0.24,
+        duration: reduceMotion ? 0.01 : 0.22,
         delay: reduceMotion ? 0 : Math.min(index * 0.04, 0.16),
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="group flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 transition-colors hover:border-slate-300"
+      className={`group rounded-2xl bg-white p-5 transition-all duration-200 ${
+        !isComingSoon
+          ? 'border-2 border-[#C8102E] shadow-[0_10px_28px_rgba(200,16,46,0.10)] hover:-translate-y-0.5 hover:shadow-[0_16px_36px_rgba(200,16,46,0.16)]'
+          : 'border border-[#E4E0E2] shadow-[0_3px_12px_rgba(24,24,27,0.06)] hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[0_12px_28px_rgba(24,24,27,0.10)]'
+      } ${
+        layout === 'list'
+          ? 'flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between'
+          : 'flex flex-col justify-between'
+      }`}
     >
-      <div>
-        <CourseThumbnail courseId={course.id} tone={course.tone} comingSoon={isComingSoon} />
-        <div className="pt-4">
+      <div className={layout === 'list' ? 'flex flex-col gap-4 sm:flex-row sm:items-center sm:flex-1 min-w-0' : ''}>
+        <div className={layout === 'list' ? 'sm:w-64 shrink-0' : ''}>
+          <CourseThumbnail courseId={course.id} tone={course.tone} comingSoon={isComingSoon} />
+        </div>
+        <div className={layout === 'list' ? 'min-w-0 flex-1' : 'pt-4'}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#C81E2B]">{course.category}</span>
+            <span className="text-xs font-semibold text-[#C8102E]">{course.category}</span>
             {isComingSoon ? (
-              <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#B45309]">
                 Scheduled
               </span>
             ) : (
-              <span className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${colors.badge}`}>
+              <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${colors.badge}`}>
+                <span className="h-1.5 w-1.5 rounded-full bg-[#15803D]" aria-hidden="true" />
                 Active
               </span>
             )}
           </div>
 
-          <h3 className="mt-2 text-base font-semibold tracking-tight text-[#14161A] transition-colors group-hover:text-[#C81E2B] leading-snug">
+          <h3 className="mt-2 text-base font-semibold tracking-tight text-[#18181B] transition-colors group-hover:text-[#C8102E] leading-snug">
             {course.title}
           </h3>
 
-          <p className="mt-1.5 text-xs leading-relaxed text-[#4E5563] line-clamp-2">
+          <p className="mt-1.5 text-xs leading-relaxed text-[#64748B] line-clamp-2">
             {course.description}
           </p>
         </div>
       </div>
 
-      <div className="mt-5 border-t border-slate-200/70 pt-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-[#687080]">
+      <div
+        className={`${
+          layout === 'list'
+            ? 'flex flex-col items-start sm:items-end gap-3 shrink-0 sm:border-l sm:border-[#E5E7EB] sm:pl-5'
+            : 'mt-5 border-t border-[#E5E7EB] pt-3.5 flex flex-wrap items-center justify-between gap-3'
+        } text-xs text-[#64748B]`}
+      >
         <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums">
           <span className="inline-flex items-center gap-1">
             <Layers className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -242,10 +277,10 @@ export default function CourseCard({ course, index }: { course: Course; index: n
 
         <Link
           href={`/courses/${course.id}`}
-          className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#C81E2B] ${
+          className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-all duration-150 focus-visible:ring-2 focus-visible:ring-[#C8102E] ${
             isComingSoon || !isAuthenticated
-              ? 'border border-slate-200/90 bg-white text-[#14161A] hover:border-[#C81E2B] hover:text-[#C81E2B]'
-              : 'bg-[#14161A] text-white hover:bg-[#C81E2B]'
+              ? 'border border-[#E4E0E2] bg-[#F5F2F3] text-[#18181B] hover:border-[#18181B] hover:bg-[#18181B] hover:text-white'
+              : 'bg-[#C8102E] text-white shadow-[0_2px_8px_rgba(200,16,46,0.28)] hover:bg-[#A50D26]'
           }`}
         >
           {isComingSoon ? (
@@ -254,7 +289,7 @@ export default function CourseCard({ course, index }: { course: Course; index: n
             </>
           ) : !isAuthenticated ? (
             <>
-              <Lock className="h-3 w-3 text-[#C81E2B]" strokeWidth={1.5} /> Preview
+              <Lock className="h-3 w-3 text-[#C8102E]" strokeWidth={1.5} /> Preview
             </>
           ) : (
             <>

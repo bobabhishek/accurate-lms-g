@@ -81,10 +81,15 @@ export const TUTOR_SUBNAV_ITEMS = [
     href: '/tutor/engagement',
     icon: <Star className="h-3.5 w-3.5" strokeWidth={1.5} />,
   },
+  {
+    label: 'Q&A Inbox',
+    href: '/tutor/qa',
+    icon: <MessageCircle className="h-3.5 w-3.5" strokeWidth={1.5} />,
+  },
 ] as const;
 
 export default function AppHeader({
-  variant = 'light',
+  variant = 'dark',
   onSignInClick,
 }: {
   variant?: 'light' | 'dark';
@@ -236,8 +241,8 @@ export default function AppHeader({
       <header
         className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors duration-200 ease-precision print:hidden ${
           isDark
-            ? 'border-white/10 bg-[#14161A]/95 supports-[backdrop-filter]:bg-[#14161A]/90'
-            : 'border-slate-200/80 bg-white/95 supports-[backdrop-filter]:bg-white/90'
+            ? 'border-white/10 bg-[#18181B]/95 supports-[backdrop-filter]:bg-[#18181B]/92 shadow-[0_4px_20px_rgba(24,24,27,0.16)]'
+            : 'border-[#E4E0E2] bg-white/95 supports-[backdrop-filter]:bg-white/90'
         }`}
       >
         <div className="mx-auto flex h-16 [@media(max-height:520px)_and_(orientation:landscape)]:h-[52px] max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8 lg:px-10">
@@ -273,7 +278,7 @@ export default function AppHeader({
                     {active && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-[3px] rounded-t-full bg-[#C81E2B]"
+                        className="absolute inset-x-0 bottom-0 h-[3px] rounded-t-full bg-[#C8102E]"
                       />
                     )}
                   </Link>
@@ -324,8 +329,8 @@ export default function AppHeader({
                 onClick={onSignInClick}
                 className={`hidden sm:inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold transition-colors ${
                   isDark
-                    ? 'bg-white text-[#14161A] hover:bg-[#F0F2F5]'
-                    : 'bg-[#14161A] text-white hover:bg-[#C81E2B]'
+                    ? 'bg-[#C8102E] text-white hover:bg-[#A50D26]'
+                    : 'bg-[#18181B] text-white hover:bg-[#C8102E]'
                 }`}
               >
                 Sign in <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />
@@ -333,10 +338,10 @@ export default function AppHeader({
             ) : (
               <Link
                 href="/login"
-                className={`hidden sm:inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-medium transition-colors ${
+                className={`hidden sm:inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-xs font-semibold transition-colors ${
                   isDark
-                    ? 'bg-white text-[#14161A] hover:bg-[#F0F2F5]'
-                    : 'bg-[#14161A] text-white hover:bg-[#C81E2B]'
+                    ? 'bg-[#C8102E] text-white hover:bg-[#A50D26]'
+                    : 'bg-[#18181B] text-white hover:bg-[#C8102E]'
                 }`}
               >
                 Sign in <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.5} />

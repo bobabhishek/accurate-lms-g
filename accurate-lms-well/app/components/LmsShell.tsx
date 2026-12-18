@@ -16,7 +16,7 @@ export default function LmsShell({
   backLabel?: string;
 }) {
   return (
-    <div className="min-h-screen bg-[#F5F6F8] text-[#14161A] antialiased flex flex-col justify-between">
+    <div className="min-h-screen bg-[#F5F2F3] text-[#18181B] antialiased flex flex-col justify-between">
       <AppHeader />
       <main className="flex-1">{children}</main>
       <AppFooter />
@@ -25,12 +25,12 @@ export default function LmsShell({
 }
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <span className="font-mono text-xs font-medium text-[#C81E2B]">{children}</span>;
+  return <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#C8102E]">{children}</span>;
 }
 
 export function Panel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={`rounded-xl border border-slate-200/90 bg-white ${className}`}>
+    <div className={`rounded-xl border border-[#E4E0E2] bg-white shadow-[0_2px_8px_rgba(24,24,27,0.05)] ${className}`}>
       {children}
     </div>
   );

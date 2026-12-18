@@ -10,12 +10,14 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
+  HelpCircle,
   Lock,
   PanelRightOpen,
   Pin,
   PinOff,
   PlayCircle,
   ShieldCheck,
+  StickyNote,
   Trophy,
   X,
 } from 'lucide-react';
@@ -24,6 +26,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import ChapterQuiz from './ChapterQuiz';
 import CourseSequenceCard from './CourseSequenceCard';
 import GatePassQuiz from './GatePassQuiz';
+import LessonPersonalNotes from './LessonPersonalNotes';
+import LessonQuestionPanel from './LessonQuestionPanel';
 import LessonRatingPrompt from './LessonRatingPrompt';
 import VideoPlayer from './VideoPlayer';
 import RequireLessonAuth from './RequireLessonAuth';
@@ -34,6 +38,7 @@ import { useAuth } from '../lib/auth-context';
 import { getCourse, type Lesson } from '../lib/data';
 import { useLearnerProgress } from '../lib/learner-progress';
 import { useNavigationHistory } from '../lib/navigation-history';
+import { PersonalNotesProvider } from '../lib/use-personal-notes';
 import {
   UNIT1_GATE_EXAMS,
   getChapterScoreSummary,
@@ -52,6 +57,7 @@ export type LessonExtraTab = {
 type LessonViewMode = 'lecture' | 'test' | 'gate';
 
 type LessonWorkspaceProps = {
+  courseId: string;
   lesson: Lesson;
   prevHref?: string;
   prevLabel?: string;
@@ -62,6 +68,7 @@ type LessonWorkspaceProps = {
 };
 
 function LessonWorkspaceInner({
+  courseId,
   lesson,
   prevHref,
   prevLabel,
@@ -79,9 +86,20 @@ function LessonWorkspaceInner({
   const [viewMode, setViewMode] = useState<LessonViewMode>('lecture');
   const [pinVideo, setPinVideo] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarPanel, setSidebarPanel] = useState<'content' | 'notes' | 'questions'>('content');
+  const [mobileNotesOpen, setMobileNotesOpen] = useState(false);
+  const [mobileQuestionsOpen, setMobileQuestionsOpen] = useState(false);
   const [progressPopoverOpen, setProgressPopoverOpen] = useState(false);
   const [lectureJustEnded, setLectureJustEnded] = useState(false);
   const [autoAdvanceSec, setAutoAdvanceSec] = useState<number | null>(null);
+  const [seekRequest, setSeekRequest] = useState<{
+    time: number;
+    language?: 'en' | 'kn' | 'mr' | null;
+    nonce: number;
+  } | null>(null);
+  const [seekNotice, setSeekNotice] = useState<string | null>(null);
+  const currentPlaybackTimeRef = useRef(0);
+  const videoSectionRef = useRef<HTMLDivElement | null>(null);
   const progressPopoverRef = useRef<HTMLDivElement | null>(null);
   const reduceMotion = useReducedMotion();
 
@@ -223,6 +241,24 @@ function LessonWorkspaceInner({
     }
   }, [searchParams, lesson.no, gateAfterCurrent]);
 
+  // Handle ?t=<seconds>&lang=<en|kn|mr> deep-links (e.g. from Tutor "View Video Moment")
+  const appliedQuerySeekRef = useRef<string | null>(null);
+  useEffect(() => {
+    const tParam = searchParams.get('t');
+    const langParam = searchParams.get('lang');
+    if (tParam === null && langParam === null) return;
+    const key = `${lesson.no}:${tParam ?? ''}:${langParam ?? ''}`;
+    if (appliedQuerySeekRef.current === key) return;
+
+    const parsedTime = tParam !== null ? Number(tParam) : 0;
+    const validTime = Number.isFinite(parsedTime) && parsedTime >= 0 ? Math.floor(parsedTime) : 0;
+    const validLang: 'en' | 'kn' | 'mr' | null =
+      langParam === 'en' || langParam === 'kn' || langParam === 'mr' ? langParam : null;
+
+    appliedQuerySeekRef.current = key;
+    setSeekRequest({ time: validTime, language: validLang, nonce: Date.now() });
+  }, [searchParams, lesson.no]);
+
   const changeViewMode = useCallback(
     (nextMode: LessonViewMode) => {
       setViewMode(nextMode);
@@ -259,7 +295,7 @@ function LessonWorkspaceInner({
     ? `Continue to Chapter ${String(nextChapterNum).padStart(2, '0')}`
     : 'Open Final Assessment';
 
-  const tabs: LessonExtraTab[] =
+  const baseTabs: LessonExtraTab[] =
     extraTabs && extraTabs.length > 0
       ? extraTabs
       : [
@@ -305,6 +341,38 @@ function LessonWorkspaceInner({
             ),
           },
         ];
+
+  const handleSeekToTimestamp = useCallback(
+    (seconds: number, language?: 'en' | 'kn' | 'mr' | null) => {
+      setSeekRequest({ time: seconds, language: language ?? null, nonce: Date.now() });
+      const el = videoSectionRef.current;
+      if (el && typeof window !== 'undefined') {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < 56 || rect.bottom > window.innerHeight) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    },
+    [],
+  );
+
+  const tabs: LessonExtraTab[] = [
+    ...baseTabs,
+    {
+      id: 'personal-notes',
+      label: 'Personal Notes',
+      content: (
+        <LessonPersonalNotes
+          variant="tab"
+          lessonTitle={lesson.title}
+          activeLanguage={preferredLanguage}
+          getCurrentPlaybackTime={() => currentPlaybackTimeRef.current}
+          onSeekToTimestamp={handleSeekToTimestamp}
+          seekNotice={seekNotice}
+        />
+      ),
+    },
+  ];
 
   return (
     <RequireLessonAuth lessonTitle={`Unit 1, Chapter ${chapterNum}: ${lesson.title}`}>
@@ -626,9 +694,10 @@ function LessonWorkspaceInner({
               {viewMode === 'lecture' ? (
                 <>
                   <div
-                    className={`-mx-4 sm:mx-0 ${
+                    ref={videoSectionRef}
+                    className={`-mx-4 sm:mx-0 rounded-none sm:rounded-2xl bg-[#18181B] sm:p-2.5 shadow-[0_12px_32px_rgba(24,24,27,0.16)] ${
                       pinVideo
-                        ? 'sticky top-16 z-30 bg-black shadow-lg sm:static sm:bg-transparent sm:shadow-none'
+                        ? 'sticky top-16 z-30'
                         : ''
                     }`}
                   >
@@ -640,10 +709,19 @@ function LessonWorkspaceInner({
                       onLanguageChange={setPreferredLanguage}
                       initialMaxWatched={chapterWatch.maxWatchedTime}
                       restrictForwardSeek={restrictSeek}
-                      onProgressMilestone={(cur, dur, completed) =>
-                        recordVideoProgress('gdt-fundamentals', chapterNum, cur, dur, completed)
-                      }
+                      seekRequest={seekRequest}
+                      onSeekFeedback={(fb) => {
+                        setSeekNotice(fb.message);
+                      }}
+                      onPlaybackTimeChange={(cur) => {
+                        currentPlaybackTimeRef.current = cur;
+                      }}
+                      onProgressMilestone={(cur, dur, completed) => {
+                        if (isManager) return;
+                        recordVideoProgress('gdt-fundamentals', chapterNum, cur, dur, completed);
+                      }}
                       onEnded={() => {
+                        if (isManager) return;
                         recordVideoProgress(
                           'gdt-fundamentals',
                           chapterNum,
@@ -670,21 +748,122 @@ function LessonWorkspaceInner({
                         </span>
                         <p className="truncate text-xs font-semibold text-[#14161A]">{lesson.title}</p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setPinVideo((prev) => !prev)}
-                        aria-pressed={pinVideo}
-                        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium ${
-                          pinVideo
-                            ? 'border-[#C81E2B] bg-[#C81E2B] text-white'
-                            : 'border-slate-200 bg-slate-50 text-[#4E5563]'
-                        }`}
-                      >
-                        {pinVideo ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                        <span>{pinVideo ? 'Pinned' : 'Pin'}</span>
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileQuestionsOpen((prev) => !prev);
+                            setMobileNotesOpen(false);
+                          }}
+                          aria-expanded={mobileQuestionsOpen}
+                          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium ${
+                            mobileQuestionsOpen
+                              ? 'border-[#C81E2B] bg-[#C81E2B] text-white'
+                              : 'border-slate-200 bg-slate-50 text-[#14161A]'
+                          }`}
+                        >
+                          <HelpCircle className="h-3.5 w-3.5" />
+                          <span>Ask</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileNotesOpen((prev) => !prev);
+                            setMobileQuestionsOpen(false);
+                          }}
+                          aria-expanded={mobileNotesOpen}
+                          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium ${
+                            mobileNotesOpen
+                              ? 'border-[#C81E2B] bg-[#C81E2B] text-white'
+                              : 'border-slate-200 bg-slate-50 text-[#14161A]'
+                          }`}
+                        >
+                          <StickyNote className="h-3.5 w-3.5" />
+                          <span>Notes</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPinVideo((prev) => !prev)}
+                          aria-pressed={pinVideo}
+                          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium ${
+                            pinVideo
+                              ? 'border-[#C81E2B] bg-[#C81E2B] text-white'
+                              : 'border-slate-200 bg-slate-50 text-[#4E5563]'
+                          }`}
+                        >
+                          {pinVideo ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                          <span>{pinVideo ? 'Pinned' : 'Pin'}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
+
+                  {/* Mobile Collapsible Ask a Question Drawer */}
+                  {mobileQuestionsOpen && (
+                    <div
+                      role="region"
+                      aria-label="Ask a Question"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setMobileQuestionsOpen(false);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-white shadow-xs lg:hidden"
+                    >
+                      <div className="flex items-center justify-end border-b border-slate-100 px-3 py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setMobileQuestionsOpen(false)}
+                          aria-label="Close Ask a Question panel"
+                          className="rounded p-1 text-[#6B7280] hover:bg-slate-100 hover:text-[#14161A]"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <LessonQuestionPanel
+                        variant="tab"
+                        courseId={courseId}
+                        lessonId={lesson.no}
+                        lessonTitle={lesson.title}
+                        activeLanguage={preferredLanguage}
+                        videoAssetId={lesson.videoUrls?.[preferredLanguage] ?? lesson.videoUrl ?? null}
+                        getCurrentPlaybackTime={() => currentPlaybackTimeRef.current}
+                        onSeekToTimestamp={handleSeekToTimestamp}
+                      />
+                    </div>
+                  )}
+
+                  {/* Mobile Collapsible My Notes Drawer (under pinned video) */}
+                  {mobileNotesOpen && (
+                    <div
+                      role="region"
+                      aria-label="My Notes"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setMobileNotesOpen(false);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs lg:hidden"
+                    >
+                      <div className="mb-2.5 flex items-center justify-between border-b border-slate-200 pb-2">
+                        <span className="text-xs font-semibold text-[#14161A]">
+                          Take Notes While Watching
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setMobileNotesOpen(false)}
+                          aria-label="Close My Notes panel"
+                          className="rounded p-1 text-[#6B7280] hover:bg-slate-100 hover:text-[#14161A] focus:outline-none focus:ring-2 focus:ring-[#C81E2B]/20"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <LessonPersonalNotes
+                        variant="panel"
+                        lessonTitle={lesson.title}
+                        activeLanguage={preferredLanguage}
+                        getCurrentPlaybackTime={() => currentPlaybackTimeRef.current}
+                        onSeekToTimestamp={handleSeekToTimestamp}
+                        seekNotice={seekNotice}
+                      />
+                    </div>
+                  )}
 
                   {/* Lecture Finished / Up Next Auto-Advance Banner */}
                   {lectureJustEnded && (
@@ -768,6 +947,48 @@ function LessonWorkspaceInner({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!sidebarOpen) {
+                            setSidebarOpen(true);
+                            setSidebarPanel('questions');
+                          } else {
+                            setSidebarPanel((prev) => (prev === 'questions' ? 'content' : 'questions'));
+                          }
+                        }}
+                        aria-pressed={sidebarOpen && sidebarPanel === 'questions'}
+                        className={`hidden lg:inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#C81E2B]/25 ${
+                          sidebarOpen && sidebarPanel === 'questions'
+                            ? 'border-[#C81E2B] bg-[#C81E2B] text-white'
+                            : 'border-slate-200 bg-slate-50 text-[#14161A] hover:border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        <HelpCircle className="h-3.5 w-3.5" strokeWidth={1.6} />
+                        <span>Ask a Question</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!sidebarOpen) {
+                            setSidebarOpen(true);
+                            setSidebarPanel('notes');
+                          } else {
+                            setSidebarPanel((prev) => (prev === 'notes' ? 'content' : 'notes'));
+                          }
+                        }}
+                        aria-pressed={sidebarOpen && sidebarPanel === 'notes'}
+                        className={`hidden lg:inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#C81E2B]/25 ${
+                          sidebarOpen && sidebarPanel === 'notes'
+                            ? 'border-[#C81E2B] bg-[#C81E2B] text-white'
+                            : 'border-slate-200 bg-slate-50 text-[#14161A] hover:border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        <StickyNote className="h-3.5 w-3.5" strokeWidth={1.6} />
+                        <span>
+                          {sidebarOpen && sidebarPanel === 'notes' ? 'Show Course Content' : 'My Notes'}
+                        </span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => changeViewMode('test')}
@@ -1030,17 +1251,105 @@ function LessonWorkspaceInner({
               ) : null}
             </div>
 
-            {/* Right Column: Udemy Course Content Rail (4 cols, viewport-docked sticky) */}
+            {/* Right Column: Udemy Course Content / My Notes Rail (4 cols, viewport-docked sticky) */}
             {sidebarOpen && (
-              <div className="min-w-0 lg:col-span-4 lg:sticky lg:top-[76px]">
-                <CourseSequenceCard
-                  currentLesson={chapterNum}
-                  activeMode={viewMode}
-                  onSelectLecture={() => changeViewMode('lecture')}
-                  onSelectTest={() => changeViewMode('test')}
-                  onSelectGate={() => changeViewMode('gate')}
-                  onClose={() => setSidebarOpen(false)}
-                />
+              <div className="min-w-0 space-y-3 lg:col-span-4 lg:sticky lg:top-[76px]">
+                <div
+                  role="tablist"
+                  aria-label="Lesson sidebar view"
+                  className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sidebarPanel === 'content'}
+                    onClick={() => setSidebarPanel('content')}
+                    className={`rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#C81E2B]/25 ${
+                      sidebarPanel === 'content'
+                        ? 'bg-white text-[#14161A] shadow-2xs'
+                        : 'text-[#4E5563] hover:text-[#14161A]'
+                    }`}
+                  >
+                    Content
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sidebarPanel === 'notes'}
+                    onClick={() => setSidebarPanel('notes')}
+                    className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#C81E2B]/25 ${
+                      sidebarPanel === 'notes'
+                        ? 'bg-white text-[#C81E2B] shadow-2xs'
+                        : 'text-[#4E5563] hover:text-[#14161A]'
+                    }`}
+                  >
+                    <StickyNote className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    <span>Notes</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={sidebarPanel === 'questions'}
+                    onClick={() => setSidebarPanel('questions')}
+                    className={`inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#C81E2B]/25 ${
+                      sidebarPanel === 'questions'
+                        ? 'bg-white text-[#C81E2B] shadow-2xs'
+                        : 'text-[#4E5563] hover:text-[#14161A]'
+                    }`}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    <span>Questions</span>
+                  </button>
+                </div>
+
+                {sidebarPanel === 'content' ? (
+                  <CourseSequenceCard
+                    currentLesson={chapterNum}
+                    activeMode={viewMode}
+                    onSelectLecture={() => changeViewMode('lecture')}
+                    onSelectTest={() => changeViewMode('test')}
+                    onSelectGate={() => changeViewMode('gate')}
+                    onClose={() => setSidebarOpen(false)}
+                  />
+                ) : sidebarPanel === 'notes' ? (
+                  <div
+                    role="tabpanel"
+                    aria-label="My Notes"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setSidebarPanel('content');
+                    }}
+                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs"
+                  >
+                    <LessonPersonalNotes
+                      variant="panel"
+                      lessonTitle={lesson.title}
+                      activeLanguage={preferredLanguage}
+                      getCurrentPlaybackTime={() => currentPlaybackTimeRef.current}
+                      onSeekToTimestamp={handleSeekToTimestamp}
+                      seekNotice={seekNotice}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    role="tabpanel"
+                    aria-label="Ask a Question"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') setSidebarPanel('content');
+                    }}
+                    className="rounded-xl border border-slate-200 bg-white shadow-2xs"
+                  >
+                    <LessonQuestionPanel
+                      variant="panel"
+                      courseId={courseId}
+                      lessonId={lesson.no}
+                      lessonTitle={lesson.title}
+                      activeLanguage={preferredLanguage}
+                      videoAssetId={lesson.videoUrls?.[preferredLanguage] ?? lesson.videoUrl ?? null}
+                      getCurrentPlaybackTime={() => currentPlaybackTimeRef.current}
+                      onSeekToTimestamp={handleSeekToTimestamp}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1067,7 +1376,9 @@ export default function LessonWorkspace(props: LessonWorkspaceProps) {
   return (
     <LmsShell>
       <Suspense fallback={<LessonWorkspaceSkeleton />}>
-        <LessonWorkspaceInner {...props} />
+        <PersonalNotesProvider courseId={props.courseId} lessonId={props.lesson.no}>
+          <LessonWorkspaceInner {...props} />
+        </PersonalNotesProvider>
       </Suspense>
     </LmsShell>
   );

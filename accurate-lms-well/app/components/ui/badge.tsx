@@ -1,13 +1,15 @@
 import * as React from 'react';
 import { cn } from './card';
 
-export type BadgeVariant = 'default' | 'success' | 'danger' | 'neutral';
+export type BadgeVariant = 'default' | 'success' | 'danger' | 'warning' | 'info' | 'neutral';
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  default: 'border-slate-200/90 bg-[#F9FAFB] text-[#14161A]',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  danger: 'border-rose-200 bg-rose-50 text-[#C81E2B]',
-  neutral: 'border-slate-200/80 bg-[#F5F6F8] text-[#4E5563]',
+  default: 'border-[#E5E7EB] bg-[#F7F5F5] text-[#18181B]',
+  success: 'border-emerald-200 bg-emerald-50 text-[#15803D]',
+  danger: 'border-[#FDE8EC] bg-[#FFF1F3] text-[#C8102E]',
+  warning: 'border-amber-200 bg-amber-50 text-[#B45309]',
+  info: 'border-blue-200 bg-blue-50 text-[#2563EB]',
+  neutral: 'border-[#E5E7EB] bg-[#F7F5F5] text-[#64748B]',
 };
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {

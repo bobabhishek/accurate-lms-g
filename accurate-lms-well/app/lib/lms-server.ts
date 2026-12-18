@@ -8,6 +8,7 @@ import {
   getCourse,
   initialAuditLogs,
   students as initialStudents,
+  trainingBatches,
   type CourseRatingSummary,
   type StarDistribution,
   type Student,
@@ -144,6 +145,10 @@ function normalizeStore(parsed: Partial<LmsStore>): LmsStore {
     auditLogs: Array.isArray(parsed.auditLogs) && parsed.auditLogs.length > 0 ? parsed.auditLogs : seed.auditLogs,
     registeredUsers: Array.isArray(parsed.registeredUsers) ? parsed.registeredUsers : [],
     learnerProgressByUser: normalizedProgress,
+    batchQaEntitlements:
+      parsed.batchQaEntitlements && typeof parsed.batchQaEntitlements === 'object'
+        ? parsed.batchQaEntitlements
+        : {},
     updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
   };
 }
@@ -379,6 +384,7 @@ export function buildScopedStateForUser(
       learnerProgress,
       courseRatings,
       chapterRatings,
+      batchQaEntitlements: store.batchQaEntitlements ?? {},
       updatedAt: store.updatedAt,
     };
   }
@@ -443,6 +449,85 @@ export function formatCurrentIstTimestamp(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())} IST`;
+}
+
+export function resolveCourseAssignedTutorIds(store: LmsStore, courseId: string): string[] {
+  return store.tutors
+    .filter((t) => Array.isArray(t.assignedCourseIds) && t.assignedCourseIds.includes(courseId))
+    .map((t) => t.id);
+}
+
+/**
+ * Authoritative integration boundary for F-14 Batch Q&A eligibility.
+ * Area 3 payment/entitlement is not yet implemented; until then, eligibility is
+ * derived from verified cohort student membership + trainingBatches + optional
+ * Admin batchQaEntitlements overrides, failing closed for free/unassigned users.
+ */
+export function resolveLearnerBatchEligibility(
+  store: LmsStore,
+  user: PublicAccountUser,
+  courseId: string,
+): { entitled: boolean; eligibleBatchIds: string[]; student?: Student; reason?: string } {
+  if (user.role !== 'learner') {
+    return { entitled: false, eligibleBatchIds: [], reason: 'Only learners hold batch memberships.' };
+  }
+  const student = store.students.find(
+    (s) =>
+      s.id === user.studentId ||
+      s.id === user.id ||
+      s.email.toLowerCase() === user.email.toLowerCase(),
+  );
+  if (!student) {
+    return {
+      entitled: false,
+      eligibleBatchIds: [],
+      reason: 'Free or unbatched accounts do not have private Batch Q&A access.',
+    };
+  }
+  if (!student.enrolledCourses.includes(courseId)) {
+    return {
+      entitled: false,
+      eligibleBatchIds: [],
+      student,
+      reason: 'You are not enrolled in this course.',
+    };
+  }
+
+  const override = store.batchQaEntitlements?.[student.id];
+  if (override?.revoked) {
+    return {
+      entitled: false,
+      eligibleBatchIds: [],
+      student,
+      reason: 'Batch Q&A access has been revoked by an administrator.',
+    };
+  }
+
+  const effectiveBatchId = override?.batchId || student.batchId;
+  const validBatch = trainingBatches.some((b) => b.id === effectiveBatchId);
+  if (!effectiveBatchId || !validBatch) {
+    return {
+      entitled: false,
+      eligibleBatchIds: [],
+      student,
+      reason: 'No eligible paid or cohort batch membership found for this course.',
+    };
+  }
+
+  if (override && override.courseIds.length > 0 && !override.courseIds.includes(courseId)) {
+    return {
+      entitled: false,
+      eligibleBatchIds: [],
+      student,
+      reason: 'Batch Q&A entitlement does not cover this course.',
+    };
+  }
+
+  return {
+    entitled: true,
+    eligibleBatchIds: [effectiveBatchId],
+    student,
+  };
 }
 
 export function formatTodayIso(): string {

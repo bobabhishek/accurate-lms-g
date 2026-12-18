@@ -17,14 +17,25 @@ export function AdminPageHeader({
   notice?: string | null;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="relative overflow-hidden rounded-2xl border border-white/10 border-l-4 border-l-[#C8102E] bg-[#18181B] p-5 sm:p-6 text-white shadow-[0_10px_28px_rgba(24,24,27,0.14)]">
+      <div
+        className="pointer-events-none absolute inset-0 opacity-15"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px)',
+          backgroundSize: '28px 28px',
+        }}
+      />
+      <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
-          <span className="font-mono text-xs font-medium text-[#C81E2B]">{eyebrow}</span>
-          <h1 className="mt-1 text-2xl sm:text-[28px] font-semibold tracking-[-0.015em] text-[#14161A] leading-tight">
+          <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FFF1F3]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#C8102E]" aria-hidden="true" />
+            {eyebrow}
+          </span>
+          <h1 className="mt-1.5 text-2xl sm:text-[30px] font-semibold tracking-[-0.02em] text-white leading-tight [&_span]:text-[#FFF1F3]">
             {title}
           </h1>
-          <p className="mt-1.5 text-sm text-[#4E5563] max-w-2xl leading-relaxed">{description}</p>
+          <p className="mt-1.5 text-sm text-zinc-300 max-w-2xl leading-relaxed">{description}</p>
         </div>
 
         {actions && (
@@ -36,9 +47,9 @@ export function AdminPageHeader({
         <div
           role="status"
           aria-live="polite"
-          className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800"
+          className="relative mt-4 flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-950/60 px-3.5 py-2.5 text-xs font-medium text-emerald-200"
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" strokeWidth={1.5} />
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" strokeWidth={1.5} />
           <span>{notice}</span>
         </div>
       )}
@@ -61,22 +72,31 @@ export function MetricTile({
 }) {
   const valueClass =
     tone === 'emerald'
-      ? 'text-[#16A34A]'
+      ? 'text-[#15803D]'
       : tone === 'crimson'
-      ? 'text-[#C81E2B]'
-      : 'text-[#14161A]';
+      ? 'text-[#C8102E]'
+      : 'text-[#18181B]';
+
+  const iconBgClass =
+    tone === 'crimson'
+      ? 'bg-[#FFF1F3] text-[#C8102E]'
+      : tone === 'emerald'
+      ? 'bg-emerald-50 text-[#15803D]'
+      : 'bg-[#F7F5F5] text-[#64748B]';
 
   return (
-    <div className="min-h-[112px] rounded-xl border border-slate-200/90 bg-white p-4 sm:p-5 flex flex-col justify-between">
+    <div className="min-h-[114px] rounded-xl border border-[#E4E0E2] bg-white p-4 sm:p-5 shadow-[0_2px_8px_rgba(24,24,27,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-[0_10px_24px_rgba(24,24,27,0.08)] flex flex-col justify-between">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-medium text-[#687080] leading-tight">{label}</span>
-        <span className="shrink-0 text-[#687080]">{icon}</span>
+        <span className="text-xs font-medium text-[#64748B] leading-tight">{label}</span>
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconBgClass}`}>
+          {icon}
+        </span>
       </div>
       <div className="mt-3">
-        <p className={`text-2xl sm:text-[28px] font-semibold tracking-[-0.01em] tabular-nums leading-none ${valueClass}`}>
+        <p className={`text-2xl sm:text-[28px] font-semibold tracking-[-0.015em] tabular-nums leading-none ${valueClass}`}>
           {value}
         </p>
-        <p className="mt-1.5 text-xs text-[#687080] tabular-nums">{subtext}</p>
+        <p className="mt-1.5 text-xs text-[#64748B] tabular-nums">{subtext}</p>
       </div>
     </div>
   );

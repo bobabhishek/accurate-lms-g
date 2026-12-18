@@ -61,7 +61,11 @@ type LmsStoreContextValue = {
     courseId: string;
     note: string;
   }) => Promise<{ ok: boolean; error?: string }>;
-  postAdminAction: (body: Record<string, unknown>) => Promise<{ ok: boolean; error?: string }>;
+  postAdminAction: (body: Record<string, unknown>) => Promise<{
+    ok: boolean;
+    error?: string;
+    routingSync?: ScopedLmsStateResponse['routingSync'];
+  }>;
 };
 
 const LmsStoreContext = createContext<LmsStoreContextValue>({
@@ -199,9 +203,15 @@ export function LmsStoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const postAdminAction = useCallback(
-    async (body: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> => {
+    async (
+      body: Record<string, unknown>,
+    ): Promise<{
+      ok: boolean;
+      error?: string;
+      routingSync?: ScopedLmsStateResponse['routingSync'];
+    }> => {
       try {
-        const res = await fetch('/api/lms/admin', {
+        const res = await fetch('/api/lms/admin/', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
@@ -211,7 +221,7 @@ export function LmsStoreProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error: data.error || 'Failed to perform admin action.' };
         }
         applyServerState(data);
-        return { ok: true };
+        return { ok: true, routingSync: data.routingSync };
       } catch {
         return { ok: false, error: 'Network error performing admin action.' };
       }

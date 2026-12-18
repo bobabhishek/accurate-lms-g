@@ -1,14 +1,15 @@
 import * as React from 'react';
 import { cn } from './card';
 
-export type ButtonVariant = 'primary' | 'outline' | 'ghost';
+export type ButtonVariant = 'primary' | 'brand' | 'outline' | 'ghost';
 export type ButtonSize = 'sm' | 'md';
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: 'bg-[#14161A] text-white hover:bg-[#C81E2B]',
+  primary: 'bg-[#18181B] text-white hover:bg-[#C8102E] shadow-xs',
+  brand: 'bg-[#C8102E] text-white hover:bg-[#A50D26] shadow-xs',
   outline:
-    'border border-slate-200/90 bg-white text-[#14161A] hover:border-[#C81E2B] hover:text-[#C81E2B]',
-  ghost: 'text-[#4E5563] hover:bg-[#F5F6F8] hover:text-[#14161A]',
+    'border border-[#E5E7EB] bg-white text-[#18181B] hover:border-[#C8102E] hover:text-[#C8102E]',
+  ghost: 'text-[#64748B] hover:bg-[#F7F5F5] hover:text-[#18181B]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

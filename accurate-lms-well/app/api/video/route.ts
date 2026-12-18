@@ -1,9 +1,9 @@
 import https from 'node:https';
 import type { IncomingMessage } from 'node:http';
 import { NextRequest, NextResponse } from 'next/server';
+import { getServerSessionUser } from '../../lib/lms-auth';
 import { catalogCourses } from '../../lib/data';
 import { canAccess } from '../../lib/courses-access';
-import { getCoursesSession } from '../../lib/courses-access-store';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -232,9 +232,9 @@ function clampRangeHeader(rangeHeader: string): string {
 }
 
 async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
-  const session = getCoursesSession(req);
-  if (!session) {
-    return new NextResponse('Unauthorized: Sign in as a Student or Admin to stream course videos', {
+  const sessionUser = await getServerSessionUser(req);
+  if (!sessionUser) {
+    return new NextResponse('Unauthorized: Sign in as a Student, Tutor, or Admin to stream course videos', {
       status: 401,
     });
   }
@@ -252,9 +252,9 @@ async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
     return new NextResponse('Invalid URL parameter', { status: 400 });
   }
 
-  // Security: Only allow proxying from trusted Azure Blob Storage hosts
-  if (targetUrl.protocol !== 'https:' || !targetUrl.hostname.endsWith('.blob.core.windows.net')) {
-    return new NextResponse('Forbidden: Only HTTPS Azure Blob Storage URLs are supported', {
+  // Security: Only allow proxying from the exact trusted Azure Blob Storage host
+  if (targetUrl.protocol !== 'https:' || targetUrl.hostname !== 'accuratelmsstorage.blob.core.windows.net') {
+    return new NextResponse('Forbidden: Only trusted Accurate LMS Azure Blob Storage URLs are supported', {
       status: 403,
     });
   }
@@ -262,7 +262,15 @@ async function handleVideoProxy(req: NextRequest, method: 'GET' | 'HEAD') {
   const resource = catalogCourses.flatMap((course) => course.lessons.map((lesson) => ({ course, lesson })))
     .find(({ lesson }) => [lesson.videoUrl, ...Object.values(lesson.videoUrls ?? {})].some((source) => source && new URL(source).href === targetUrl.href));
   if (!resource) return new NextResponse('Forbidden: Unknown course video.', { status: 403 });
-  if (!await canAccess(session, resource.course, resource.lesson)) return new NextResponse('Course purchase or approved exemption required.', { status: 403 });
+  const courseUser: Parameters<typeof canAccess>[0] = {
+    userId: sessionUser.studentId ?? sessionUser.id,
+    role: sessionUser.role === 'admin' ? 'manager' : 'learner',
+    isAdmin: sessionUser.role === 'admin',
+  };
+  const isAssignedTutor = sessionUser.role === 'tutor' && sessionUser.assignedCourseIds?.includes(resource.course.id);
+  if (!isAssignedTutor && !await canAccess(courseUser, resource.course, resource.lesson)) {
+    return new NextResponse('Course purchase or approved exemption required.', { status: 403 });
+  }
 
   // Forward Range & caching headers from the client
   const fetchHeaders: Record<string, string> = {
